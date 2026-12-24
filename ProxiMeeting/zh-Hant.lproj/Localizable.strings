@@ -42,6 +42,9 @@
 
 /* Update */
 "update.available.title" = "有更新（%@）";
+"update.installing.title" = "正在安裝更新（%@）…";
+"update.failed.title" = "更新失敗，請手動下載 %@";
+"update.admin_prompt" = "ProxiMeeting 想要安裝 %@ 版。";
 
 /* Settings */
 "settings.title" = "設定";
@@ -69,6 +72,9 @@
 
 /* Appearance settings */
 "settings.tab.appearance" = "外觀";
+"settings.tab.updates" = "更新";
+"settings.updates.automatic" = "自動安裝更新";
+"settings.updates.automatic_hint" = "每天檢查一次，安裝後會重新開啟 ProxiMeeting。若需要管理員權限，則會在選單中保留更新按鈕。更新後，macOS 可能會再次要求行事曆取用權限。";
 "settings.appearance.section" = "顯示";
 "settings.appearance.font_size" = "清單字體大小";
 "settings.appearance.menu_bar_title_font_size" = "選單列標題字體";

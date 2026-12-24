@@ -379,6 +379,9 @@ class StatusBarController: NSObject {
             }
         }
 
+        updateChecker.onInstalled = { [weak self] in
+            self?.checkForOnDiskUpgradeAndRelaunchIfNeeded()
+        }
         updateChecker.start()
 
         TrayOSLog.notice(
@@ -549,7 +552,8 @@ class StatusBarController: NSObject {
     }
 
     private func checkForOnDiskUpgradeAndRelaunchIfNeeded() {
-        guard !hasScheduledRelaunch else { return }
+        // Mid-install the new bundle may already be on disk but not ready to launch.
+        guard !hasScheduledRelaunch, updateChecker.installState != .installing else { return }
 
         let runningRaw =
             (Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String)?.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -567,13 +571,16 @@ class StatusBarController: NSObject {
         let config = NSWorkspace.OpenConfiguration()
         config.activates = true
         config.createsNewApplicationInstance = true
-        NSWorkspace.shared.openApplication(at: bundleURL, configuration: config) { [weak self] _, error in
+        NSWorkspace.shared.openApplication(at: bundleURL, configuration: config) { [weak self] app, error in
             Task { @MainActor in
                 if let error {
                     AppDebug.log("On-disk upgrade relaunch failed: \(error.localizedDescription)")
                     self?.hasScheduledRelaunch = false
                     return
                 }
+                // Gatekeeper blocked the new version (no error, no app). Keep this one running, and do not
+                // retry: every attempt would show the macOS warning again.
+                guard app != nil else { return }
                 NSApplication.shared.terminate(nil)
             }
         }

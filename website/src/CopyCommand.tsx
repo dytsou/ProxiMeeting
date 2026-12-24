@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 
-type Props = { command: string; label: string; copied: string; failed: string }
+type Props = Readonly<{ command: string; label: string; copied: string; failed: string }>
 
 export function CopyCommand({ command, label, copied, failed }: Props) {
   const [message, setMessage] = useState('')
@@ -22,15 +22,13 @@ export function CopyCommand({ command, label, copied, failed }: Props) {
 
   return (
     <div className="cmd">
-      <pre tabIndex={0}>
+      <pre>
         <code>{command}</code>
       </pre>
       <button type="button" onClick={copy}>
         {label}
       </button>
-      <span className="tip" role="status">
-        {message}
-      </span>
+      <output className="tip">{message}</output>
     </div>
   )
 }

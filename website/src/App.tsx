@@ -2,7 +2,9 @@ import type { Content } from './content'
 import { DOWNLOAD, REPO } from './content'
 import { CopyCommand } from './CopyCommand'
 
-export function App({ content: c }: { content: Content }) {
+type Props = Readonly<{ content: Content }>
+
+export function App({ content: c }: Props) {
   return (
     <>
       <a className="skip" href="#main">{c.skip}</a>
@@ -55,7 +57,9 @@ export function App({ content: c }: { content: Content }) {
         <p>{c.install.zip}</p>
         <h3>{c.install.firstTitle}</h3>
         <ol className="steps">
-          {c.install.steps.map((step, i) => <li key={i}>{step}</li>)}
+          <li>{c.install.verify}</li>
+          <li>{c.install.find}</li>
+          <li>{c.install.grant}</li>
         </ol>
         <p>{c.install.google}</p>
       </section>
@@ -71,12 +75,12 @@ export function App({ content: c }: { content: Content }) {
 }
 
 /** The site header doubles as a Mac menu bar, with the app's real panel hanging from its item. */
-function MenuBar({ content: c }: { content: Content }) {
+function MenuBar({ content: c }: Props) {
   return (
     <header className="menubar">
       <a className="brand" href={c.path}>
         <img src="/icon.png" alt="" width={20} height={20} />
-        ProxiMeeting
+        <span>ProxiMeeting</span>
       </a>
       <nav aria-label={c.nav.label}>
         <a href="#day">{c.nav.day}</a>

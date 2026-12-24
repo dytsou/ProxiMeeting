@@ -85,6 +85,8 @@ class CalendarManager: ObservableObject {
     private var selectionCancellable: AnyCancellable?
     private var fetchTask: Task<Void, Never>?
     private var lastFetchAt: Date?
+    /// False until calendars were read, when a `nil` `nextMeeting` does not yet mean "no meetings".
+    var hasFetchedMeetings: Bool { isAuthorized && lastFetchAt != nil }
     /// Bounds stamped with the last fetch that passed the coalesce gate (skip coalesce when window moved).
     private var lastFetchedBounds: MeetingDayWindow.Bounds?
 

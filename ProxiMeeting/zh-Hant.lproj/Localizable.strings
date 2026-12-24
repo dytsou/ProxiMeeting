@@ -77,6 +77,8 @@
 "settings.appearance.past_events" = "過去的會議";
 "settings.appearance.past_events.hide" = "隱藏";
 "settings.appearance.past_events.fade" = "淡化";
+"settings.appearance.hide_when_no_meetings" = "今日已無會議時從選單列隱藏";
+"settings.appearance.hide_when_no_meetings.hint" = "如需再次顯示，請從 Finder 或 Spotlight 開啟 App。";
 "settings.appearance.preview_section" = "預覽";
 "settings.appearance.preview_menu_bar" = "選單列預覽";
 "settings.appearance.preview_list_row" = "會議列預覽";

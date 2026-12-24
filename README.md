@@ -26,6 +26,7 @@ A macOS menu bar app that shows your next meeting at a glance.
 - One-click join button for detected meeting links; **Settings → Meeting links** sets **App** vs **browser** per provider (Zoom, Google Meet, Teams, Webex, Whereby)
 - **Calendars:** **Settings → Calendars** limits which Apple Calendar sources are read
 - **Appearance:** **Settings → Appearance** adjusts list/menu-bar fonts, title length, and whether today's past events are **Hidden** or **Faded**
+- **Hide when done (optional):** **Settings → Appearance** can hide the menu bar item while no meetings remain today; it returns when one is available. Open the app again from Finder or Spotlight to reach the popover while hidden
 - Refreshes every 60 seconds and on calendar changes
 - Daily update check (GitHub Releases) with in-app update link
 - Supports English and Traditional Chinese (follows system language)

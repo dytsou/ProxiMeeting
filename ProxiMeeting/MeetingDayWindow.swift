@@ -238,6 +238,17 @@ public enum MeetingDayWindow {
         return calendar.isDate(startDate, inSameDayAs: browseDay)
     }
 
+    /// Whether the menu bar item should hide because nothing remains today.
+    /// Stays visible until meetings were fetched (so access can be granted) and while the popover is anchored to it.
+    public static func hidesMenuBarItem(
+        isEnabled: Bool,
+        hasFetched: Bool,
+        hasRemainingMeeting: Bool,
+        isPopoverShown: Bool
+    ) -> Bool {
+        isEnabled && hasFetched && !hasRemainingMeeting && !isPopoverShown
+    }
+
     /// Today: non-all-day; by default still ending after `now`, started today or still ongoing.
     /// Pass `includeEnded: true` to also keep today's already-ended meetings (for fade display).
     /// Other days: non-all-day meetings whose start falls on that calendar day (full day).

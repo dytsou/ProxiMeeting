@@ -381,6 +381,22 @@ final class MeetingDayWindowTests: XCTestCase {
         XCTAssertTrue(value.contains("2 meetings"))
     }
 
+    func testMenuBarItemHidesOnlyWhenEnabledFetchedEmptyAndPopoverClosed() {
+        func hides(enabled: Bool = true, fetched: Bool = true, remaining: Bool = false, popover: Bool = false) -> Bool {
+            MeetingDayWindow.hidesMenuBarItem(
+                isEnabled: enabled,
+                hasFetched: fetched,
+                hasRemainingMeeting: remaining,
+                isPopoverShown: popover
+            )
+        }
+        XCTAssertTrue(hides())
+        XCTAssertFalse(hides(enabled: false))
+        XCTAssertFalse(hides(fetched: false))
+        XCTAssertFalse(hides(remaining: true))
+        XCTAssertFalse(hides(popover: true))
+    }
+
     func testEmptyStateHelperDistinguishesToday() {
         let today = MeetingDayWindow.startOfDay(fixedNow, calendar: calendar)
         let future = MeetingDayWindow.stepDay(today, by: 5, calendar: calendar)

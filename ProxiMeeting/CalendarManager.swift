@@ -35,10 +35,10 @@ struct Meeting: Identifiable {
 
     var meetingService: MeetingService {
         guard let url = meetingURL else { return .unknown }
-        let str = url.absoluteString
-        if str.contains("zoom.us") { return .zoom }
+        let str = url.absoluteString.lowercased()
+        if str.contains("zoom.us") || str.contains("zoomgov.com") { return .zoom }
         if str.contains("meet.google.com") { return .googleMeet }
-        if str.contains("teams.microsoft.com") { return .teams }
+        if str.contains("teams.microsoft.com") || str.contains("teams.live.com") { return .teams }
         if str.contains("webex.com") { return .webex }
         if str.contains("whereby.com") { return .whereby }
         return .unknown
@@ -159,7 +159,15 @@ class CalendarManager: ObservableObject {
     }
 
     /// User-gesture path: activate the app, then show the Calendar permission sheet.
+    /// macOS never prompts again after a denial, so that case opens the Calendars privacy settings.
     func requestAccess() {
+        let status = EKEventStore.authorizationStatus(for: .event)
+        if status == .denied || status == .restricted {
+            NSWorkspace.shared.open(
+                URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Calendars")!
+            )
+            return
+        }
         NSApp.activate(ignoringOtherApps: true)
         if #available(macOS 14.0, *) {
             Task { @MainActor in
@@ -298,6 +306,11 @@ class CalendarManager: ObservableObject {
 
     /// Resets the loaded window around calendar today (popover open landing).
     func resetWindowAroundToday() {
+        // Access may have been granted in System Settings since the last check.
+        if !isAuthorized {
+            eventStore.reset()
+            checkAndFetch()
+        }
         let next = MeetingDayWindow.defaultBounds(around: Date())
         guard next != windowBounds else {
             requestFetch(debounceSeconds: 0)
@@ -320,7 +333,7 @@ class CalendarManager: ObservableObject {
         let events = eventStore.events(matching: predicate)
 
         var bucket: [Date: [Meeting]] = [:]
-        for event in events where !event.isAllDay {
+        for event in events where !event.isAllDay && !isCanceledOrDeclined(event) {
             let key = MeetingDayWindow.dayKey(event.startDate, calendar: calendar)
             bucket[key, default: []].append(makeMeeting(from: event))
         }
@@ -346,7 +359,10 @@ class CalendarManager: ObservableObject {
 
     private func pruneArchivedIDs(keeping bucket: [Date: [Meeting]]) {
         let live = Set(bucket.values.flatMap { $0.map(\.id) })
-        let pruned = archivedMeetingIDs.intersection(live)
+        let now = Date()
+        let pruned = archivedMeetingIDs.filter {
+            live.contains($0) || MeetingDayWindow.isUpcomingOccurrenceID($0, now: now)
+        }
         guard pruned != archivedMeetingIDs else { return }
         archivedMeetingIDs = pruned
         defaults.set(Array(pruned), forKey: Self.archivedIDsKey)
@@ -354,9 +370,17 @@ class CalendarManager: ObservableObject {
 
     // MARK: Meeting Construction
 
+    private func isCanceledOrDeclined(_ event: EKEvent) -> Bool {
+        event.status == .canceled
+            || event.attendees?.contains(where: { $0.isCurrentUser && $0.participantStatus == .declined }) == true
+    }
+
     private func makeMeeting(from event: EKEvent) -> Meeting {
         Meeting(
-            id: event.eventIdentifier ?? UUID().uuidString,
+            id: MeetingDayWindow.occurrenceID(
+                eventIdentifier: event.eventIdentifier ?? UUID().uuidString,
+                startDate: event.startDate
+            ),
             title: event.title ?? String(localized: "event.untitled"),
             startDate: event.startDate,
             endDate: event.endDate,
@@ -367,17 +391,6 @@ class CalendarManager: ObservableObject {
 
     // MARK: URL Extraction
 
-    private static let videoPatterns = [
-        "zoom.us/j/",
-        "zoom.us/my/",
-        "meet.google.com/",
-        "teams.microsoft.com/l/meetup-join",
-        "teams.microsoft.com/meet/",
-        "webex.com/meet/",
-        "webex.com/join/",
-        "whereby.com/",
-    ]
-
     // Shared detector to avoid per-event allocations during refresh.
     private static let linkDetector: NSDataDetector? = {
         try? NSDataDetector(types: NSTextCheckingResult.CheckingType.link.rawValue)
@@ -387,8 +400,7 @@ class CalendarManager: ObservableObject {
 
     private func extractMeetingURL(from event: EKEvent) -> URL? {
         // 1. Check event.url directly
-        if let url = event.url,
-           Self.videoPatterns.contains(where: { url.absoluteString.contains($0) }) {
+        if let url = event.url, MeetingLink.isPresent(in: url.absoluteString) {
             return url
         }
 
@@ -407,14 +419,10 @@ class CalendarManager: ObservableObject {
         }
 
         // Fast pre-check to avoid scanning huge text blobs when the provider strings aren't present.
-        // Use a lowercased check to be robust to event formatting.
-        let lower = text.lowercased()
-        guard Self.videoPatterns.contains(where: { lower.contains($0) }) else {
-            return nil
-        }
+        guard MeetingLink.isPresent(in: text) else { return nil }
 
         let trimmedText: String = {
-            if lower.count <= Self.maxScannedTextLength { return text }
+            if text.count <= Self.maxScannedTextLength { return text }
             return String(text.prefix(Self.maxScannedTextLength))
         }()
 
@@ -422,8 +430,6 @@ class CalendarManager: ObservableObject {
         let matches = detector.matches(in: trimmedText, options: [], range: range)
         return matches
             .compactMap { $0.url }
-            .first { url in
-                Self.videoPatterns.contains(where: { url.absoluteString.contains($0) })
-            }
+            .first { MeetingLink.isPresent(in: $0.absoluteString) }
     }
 }

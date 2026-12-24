@@ -31,7 +31,7 @@ let package = Package(
                 "UpdateChecker.swift",
                 "UpdateInstalling.swift"
             ],
-            sources: ["MeetingDayWindow.swift"]
+            sources: ["MeetingDayWindow.swift", "MeetingLink.swift"]
         ),
         .executableTarget(
             name: "ProxiMeeting",
@@ -42,6 +42,7 @@ let package = Package(
                 "ProxiMeeting.entitlements",
                 "Assets.xcassets",
                 "MeetingDayWindow.swift",
+                "MeetingLink.swift",
                 "screenshot.jpg"
             ],
             resources: [

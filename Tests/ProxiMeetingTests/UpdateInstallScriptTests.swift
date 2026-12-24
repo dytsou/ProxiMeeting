@@ -11,7 +11,7 @@ final class UpdateInstallScriptTests: XCTestCase {
         try makeApp(at: app, version: "1.0.0")
         let update = dir.appendingPathComponent("ProxiMeeting.app")
         try makeApp(at: update, version: "2.0.0")
-        XCTAssertEqual(try run("/usr/bin/ditto", "-c", "-k", "--keepParent", update.path, zip.path).status, 0) // NOSONAR: fixed system tool
+        XCTAssertEqual(try run("/usr/bin/ditto", "-c", "-k", "--keepParent", update.path, zip.path).status, 0)
     }
 
     override func tearDownWithError() throws {
@@ -37,11 +37,11 @@ final class UpdateInstallScriptTests: XCTestCase {
         let script = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
             .appendingPathComponent("UpdateInstaller/install.sh")
-        return try run("/bin/sh", script.path, zip.path, sha, version, app.path).status // NOSONAR: fixed system tool
+        return try run("/bin/sh", script.path, zip.path, sha, version, app.path).status
     }
 
     private func sha256(_ url: URL) throws -> String {
-        String(try run("/usr/bin/shasum", "-a", "256", url.path).output.prefix(64)) // NOSONAR: fixed system tool
+        String(try run("/usr/bin/shasum", "-a", "256", url.path).output.prefix(64))
     }
 
     private func makeApp(at url: URL, version: String) throws {

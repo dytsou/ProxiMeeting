@@ -14,7 +14,7 @@ final class CalendarSelectionStore: ObservableObject {
 
     private static let includedIdsKey = "calendar.includedIds"
 
-    /// `nil` if the user has never configured a subset (treat as “all calendars”). Non-`nil` is an explicit choice; an empty set means “none”.
+    /// `nil` if no subset is configured (treat as “all calendars”). Non-`nil` is an explicit choice; an empty set means “none”.
     private var persistedSelection: Set<String>? {
         guard defaults.object(forKey: Self.includedIdsKey) != nil else { return nil }
         let arr = defaults.array(forKey: Self.includedIdsKey) as? [String] ?? []
@@ -33,12 +33,17 @@ final class CalendarSelectionStore: ObservableObject {
         } else {
             set.remove(calendarIdentifier)
         }
+        if set.isSuperset(of: allCalendarIdentifiers) {
+            selectAllCalendars()
+            return
+        }
         defaults.set(Array(set), forKey: Self.includedIdsKey)
         objectWillChange.send()
     }
 
-    func selectAllCalendarIdentifiers(_ identifiers: Set<String>) {
-        defaults.set(Array(identifiers), forKey: Self.includedIdsKey)
+    /// Clears the stored subset instead of listing today's calendars, so calendars added later are included.
+    func selectAllCalendars() {
+        defaults.removeObject(forKey: Self.includedIdsKey)
         objectWillChange.send()
     }
 
@@ -68,7 +73,7 @@ final class CalendarSelectionStore: ObservableObject {
         case .allOn:
             deselectAllCalendars()
         case .allOff, .mixed:
-            selectAllCalendarIdentifiers(allCalendarIdentifiers)
+            selectAllCalendars()
         }
     }
 }

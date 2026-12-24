@@ -449,4 +449,22 @@ final class MeetingDayWindowTests: XCTestCase {
             XCTAssertFalse(MeetingLink.isPresent(in: link), link)
         }
     }
+
+    func testAppURLOpensZoomAndTeamsDirectly() {
+        func app(_ link: String) -> String? { MeetingLink.appURL(for: URL(string: link)!)?.absoluteString }
+        XCTAssertEqual(
+            app("https://us02web.zoom.us/j/123?pwd=a%2Fb.1#success"),
+            "zoommtg://us02web.zoom.us/join?action=join&confno=123&pwd=a/b.1"
+        )
+        XCTAssertEqual(
+            app("https://teams.microsoft.com/l/meetup-join/19%3ameeting_x%40thread.v2/0?context=%7b%22Tid%22%7d"),
+            "msteams://teams.microsoft.com/l/meetup-join/19%3ameeting_x%40thread.v2/0?context=%7b%22Tid%22%7d"
+        )
+        for link in [
+            "https://zoom.us/my/someone", "https://zoom.us/w/123", "https://notzoom.us/j/123",
+            "https://meet.google.com/abc-defg-hij", "https://acme.webex.com/acme/j.php?MTID=m1", "zoommtg://zoom.us/join?confno=1",
+        ] {
+            XCTAssertNil(app(link), link)
+        }
+    }
 }

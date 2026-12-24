@@ -24,7 +24,7 @@ A macOS menu bar app that shows your next meeting at a glance.
 - Archive a meeting from the list to hide it from the menu-bar tray ; it stays in the popover faded, so you can restore it the same way. Only that occurrence of a recurring meeting is archived. With **Past events → Fade**, ended items stay faded too
 - Leaves out canceled meetings and meetings you declined
 - Auto-detects video conferencing links (Zoom, Google Meet, Teams, Webex, Whereby)
-- One-click join button for detected meeting links; **Settings → Meeting links** sets **App** vs **browser** per provider (Zoom, Google Meet, Teams, Webex, Whereby)
+- One-click join button for detected meeting links; **Settings → Meeting links** sets **App** vs **browser** for Zoom and Teams
 - **Calendars:** **Settings → Calendars** limits which Apple Calendar sources are read
 - **Appearance:** **Settings → Appearance** adjusts list/menu-bar fonts, title length, and whether today's past events are **Hidden** or **Faded**
 - **Hide when done (optional):** **Settings → Appearance** can hide the menu bar item while no meetings remain today; it returns when one is available. Open the app again from Finder or Spotlight to reach the popover while hidden
@@ -225,7 +225,7 @@ ProxiMeeting/
 
 Links are detected from the event URL, notes, and location fields.
 
-**Join behavior:** Use **Settings** to set each listed provider to **App** (default) or **Browser**. **Browser** always opens a web-safe HTTPS link in your default browser and closes the panel first. **App** asks macOS to open the original URL; if no handler is installed, it closes the panel and falls back to the same HTTPS mapping as before (`zoommtg://` → `https://zoom.us/j/…`, `gmeet://` → Meet web, Teams/Meet hosts normalized to `https`, etc.). Links that are not matched to those providers always use the **Browser** path. Preferences are stored in UserDefaults.
+**Join behavior:** **Settings → Meeting links** sets **App** (default) or **Browser** for Zoom and Teams. **App** opens the meeting straight in the installed app (`zoommtg://`, `msteams://`) without a browser tab in between; if the app isn't installed, the link opens in your default browser. **Browser** always opens the web link. Zoom personal (`/my/`) and webinar (`/w/`) links, and all Google Meet, Webex and Whereby links, open in the browser. Preferences are stored in UserDefaults.
 
 ## Contributing
 

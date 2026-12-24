@@ -16,7 +16,7 @@ private struct InstallError: LocalizedError {
 }
 
 /// Installs official releases over the app that contains this service. Callers choose only the version.
-/// Tool paths are fixed on purpose (NOSONAR S1075): a configurable path could run another program as administrator.
+/// Tool paths are fixed on purpose: a configurable path could run another program as administrator.
 private final class UpdateInstaller: NSObject, UpdateInstalling, NSXPCListenerDelegate {
     private let log = Logger(subsystem: "com.proximeeting.app", category: "UpdateInstaller")
 
@@ -61,7 +61,7 @@ private final class UpdateInstaller: NSObject, UpdateInstalling, NSXPCListenerDe
     /// The brew whose Caskroom links to `app`, or nil when Homebrew did not install this copy.
     private static func brewManaging(_ app: URL) -> String? {
         let fm = FileManager.default
-        return ["/opt/homebrew", "/usr/local"].first { prefix in // NOSONAR
+        return ["/opt/homebrew", "/usr/local"].first { prefix in
             let cask = "\(prefix)/Caskroom/proximeeting"
             let versions = (try? fm.contentsOfDirectory(atPath: cask)) ?? []
             return versions.contains {
@@ -81,7 +81,7 @@ private final class UpdateInstaller: NSObject, UpdateInstalling, NSXPCListenerDe
         }
         // brew verified the SHA-256, but it quarantines ad-hoc signed upgrades and Gatekeeper then blocks the relaunch.
         // shortcut: skips Gatekeeper, remove once releases are signed with a Developer ID and notarized.
-        _ = try run("/usr/bin/xattr", ["-dr", "com.apple.quarantine", app.path]) // NOSONAR
+        _ = try run("/usr/bin/xattr", ["-dr", "com.apple.quarantine", app.path])
     }
 
     private func installRelease(_ version: String, over app: URL, adminPrompt: String?) async throws -> UpdateInstallResult {
@@ -106,9 +106,9 @@ private final class UpdateInstaller: NSObject, UpdateInstalling, NSXPCListenerDe
             zip.path, String(digest.dropFirst("sha256:".count)), version, app.path,
         ]
         guard let adminPrompt else {
-            return try run("/bin/sh", command) // NOSONAR
+            return try run("/bin/sh", command)
         }
-        return try run("/usr/bin/osascript", ["-e", Self.adminScript, adminPrompt] + command) // NOSONAR
+        return try run("/usr/bin/osascript", ["-e", Self.adminScript, adminPrompt] + command)
     }
 
     /// argv: the password prompt, then the arguments for `/bin/sh`.

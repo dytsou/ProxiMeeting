@@ -106,7 +106,7 @@ function MenuBar({ content: c }: Props) {
 /** Matches the calendar icon the app shows in the menu bar. */
 function CalendarIcon() {
   return (
-    <svg viewBox="0 0 292 270" width="17" height="16" fill="currentColor">
+    <svg viewBox="0 0 292 270" width="17" height="16" fill="currentColor" aria-hidden="true">
       <path
         fillRule="evenodd"
         d="M44 0H248a44 44 0 0 1 44 44V226a44 44 0 0 1-44 44H44a44 44 0 0 1-44-44V44A44 44 0 0 1 44 0ZM41 67a18 18 0 0 0-18 18V228a18 18 0 0 0 18 18H251a18 18 0 0 0 18-18V85a18 18 0 0 0-18-18Z"

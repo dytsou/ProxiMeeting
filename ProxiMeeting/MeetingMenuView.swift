@@ -16,12 +16,12 @@ extension Notification.Name {
     static let proxiMeetingBrowseDayStep = Notification.Name("ProxiMeetingBrowseDayStep")
 }
 
-/// Gates local arrow-key capture so DatePicker / closed popover still receive keys.
+/// Gates local arrow-key capture so Join Settings / closed popover still receive keys.
 @MainActor
 enum BrowseDayKeyboardGate {
     /// True only while the menu popover is shown (set from `StatusBarController`).
     static var popoverIsShown = false
-    /// False while DatePicker / Join Settings are up.
+    /// False while Join Settings is up.
     static var allowsArrowCapture = false
 
     static var capturesArrows: Bool { popoverIsShown && allowsArrowCapture }
@@ -40,7 +40,7 @@ struct MeetingMenuView: View {
     @State private var showJoinSettings = false
     @State private var showDatePicker = false
     @State private var keyMonitor: Any?
-    /// Bumped when the popover opens or browse day changes so the list re-anchors once.
+    /// Bumped when the popover opens or browse day changes so the day strip and list re-anchor once.
     @State private var listScrollEpoch = 0
 
     private var today: Date { MeetingDayWindow.startOfDay(Date()) }
@@ -57,6 +57,7 @@ struct MeetingMenuView: View {
             Divider()
             DayChipStrip(
                 browseDay: browseDay,
+                scrollEpoch: listScrollEpoch,
                 onSelect: selectBrowseDay
             )
             Divider()
@@ -91,7 +92,6 @@ struct MeetingMenuView: View {
             reconcileBrowseDayWithCivilToday()
         }
         .onChange(of: showJoinSettings) { _ in updateArrowCaptureGate() }
-        .onChange(of: showDatePicker) { _ in updateArrowCaptureGate() }
         .onDisappear {
             BrowseDayKeyboardGate.allowsArrowCapture = false
             removeKeyMonitor()
@@ -139,7 +139,7 @@ struct MeetingMenuView: View {
     }
 
     private func updateArrowCaptureGate() {
-        BrowseDayKeyboardGate.allowsArrowCapture = !showJoinSettings && !showDatePicker
+        BrowseDayKeyboardGate.allowsArrowCapture = !showJoinSettings
     }
 
     private func installKeyMonitor() {
@@ -208,8 +208,14 @@ private struct HeaderView: View {
                     .buttonStyle(.plain)
                     .help(Text("header.pick_date"))
                     .accessibilityLabel(Text("header.pick_date"))
-                    // Anchor under the date control (not the whole menu) so the picker sits in the header.
-                    .popover(isPresented: $showDatePicker, arrowEdge: .top) {
+                    // Anchor rect starts at the date label and is as wide as the picker, so an enlarged picker stays inside the menu.
+                    .popover(
+                        isPresented: $showDatePicker,
+                        attachmentAnchor: .rect(.rect(CGRect(
+                            x: 0, y: 0, width: FarJumpDatePicker.width(scale: appearanceStore.datePickerScale), height: 16
+                        ))),
+                        arrowEdge: .top
+                    ) {
                         FarJumpDatePicker(selection: browseDay, onSelect: onSelectBrowseDay)
                             .environmentObject(appearanceStore)
                     }
@@ -259,7 +265,14 @@ private struct HeaderView: View {
 private struct DayChipStrip: View {
     @EnvironmentObject var manager: CalendarManager
     let browseDay: Date
+    let scrollEpoch: Int
     let onSelect: (Date) -> Void
+
+    private struct ScrollKey: Equatable {
+        let day: Date
+        let bounds: MeetingDayWindow.Bounds
+        let epoch: Int
+    }
 
     private var today: Date { MeetingDayWindow.startOfDay(Date()) }
 
@@ -285,13 +298,14 @@ private struct DayChipStrip: View {
             .onAppear {
                 proxy.scrollTo(MeetingDayWindow.startOfDay(browseDay), anchor: .center)
             }
-            .onChange(of: browseDay) { newDay in
-                withAnimation(.easeInOut(duration: 0.2)) {
-                    proxy.scrollTo(MeetingDayWindow.startOfDay(newDay), anchor: .center)
+            // One handler for all: separate ones would capture the previous browseDay.
+            .onChange(of: ScrollKey(day: browseDay, bounds: manager.windowBounds, epoch: scrollEpoch)) { key in
+                // Chips added by a window change need a turn to lay out before scrollTo sticks.
+                DispatchQueue.main.async {
+                    withAnimation(.easeInOut(duration: 0.2)) {
+                        proxy.scrollTo(MeetingDayWindow.startOfDay(key.day), anchor: .center)
+                    }
                 }
-            }
-            .onChange(of: manager.windowBounds) { _ in
-                proxy.scrollTo(MeetingDayWindow.startOfDay(browseDay), anchor: .center)
             }
         }
         .accessibilityElement(children: .ignore)
@@ -869,15 +883,30 @@ private struct CornerResizeGripShape: Shape {
     }
 }
 
-/// Compact calendar chrome for far jumps — borderless AppKit picker so it sits flush in the nested popover.
+/// Compact month calendar for far jumps; every visible day is selectable, including adjacent months'.
+/// (`NSDatePicker` flips the month on such a click, then picks whatever day lands under the pointer.)
 private struct FarJumpDatePicker: View {
     @EnvironmentObject private var appearanceStore: AppearanceStore
     let selection: Date
     let onSelect: (Date) -> Void
 
+    @State private var month: Date
     @State private var dragOriginScale: Double?
 
+    private static let cellWidth: CGFloat = 20
+    private static let horizontalPadding: CGFloat = 12
+
     private var scale: CGFloat { CGFloat(appearanceStore.datePickerScale) }
+
+    init(selection: Date, onSelect: @escaping (Date) -> Void) {
+        self.selection = selection
+        self.onSelect = onSelect
+        _month = State(initialValue: selection)
+    }
+
+    static func width(scale: Double) -> CGFloat {
+        cellWidth * 7 * CGFloat(scale) + horizontalPadding * 2
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -886,12 +915,15 @@ private struct FarJumpDatePicker: View {
                 .foregroundStyle(.secondary)
                 .accessibilityAddTraits(.isHeader)
 
-            // Bounds/frame scaling inside ScalingDatePickerView — outer chrome hugs this size.
-            BorderlessCalendarDatePicker(date: selection, scale: scale, onChange: onSelect)
+            VStack(spacing: 2 * scale) {
+                monthBar
+                weekdayRow
+                dayGrid
+            }
         }
-        .padding(.horizontal, 12)
+        .padding(.horizontal, Self.horizontalPadding)
         .padding(.top, 10)
-        .padding(.bottom, 8)
+        .padding(.bottom, 16)
         .overlay(alignment: .bottomTrailing) {
             CornerResizeGrip()
                 .frame(width: 14, height: 14)
@@ -925,156 +957,79 @@ private struct FarJumpDatePicker: View {
         }
         .fixedSize()
     }
-}
 
-/// Borderless calendar `NSDatePicker` scaled via AppKit bounds/frame mapping (hugs scaled size).
-private struct BorderlessCalendarDatePicker: NSViewRepresentable {
-    var date: Date
-    var scale: CGFloat
-    var onChange: (Date) -> Void
-
-    func makeCoordinator() -> Coordinator {
-        Coordinator(onChange: onChange)
-    }
-
-    func makeNSView(context: Context) -> ScalingDatePickerView {
-        let view = ScalingDatePickerView()
-        view.scale = scale
-        view.picker.dateValue = date
-        view.picker.target = context.coordinator
-        view.picker.action = #selector(Coordinator.valueChanged(_:))
-        return view
-    }
-
-    func updateNSView(_ view: ScalingDatePickerView, context: Context) {
-        context.coordinator.onChange = onChange
-        if abs(view.scale - scale) > 0.000_1 {
-            view.scale = scale
+    private var monthBar: some View {
+        HStack(spacing: 0) {
+            Text(month, format: .dateTime.year().month(.abbreviated))
+                .font(.system(size: 11 * scale, weight: .semibold))
+            Spacer(minLength: 0)
+            navButton("chevron.left", label: "picker.previous_month") { stepMonth(-1) }
+            navButton("circle.fill", label: "ribbon.back_today") { onSelect(Date()) }
+            navButton("chevron.right", label: "picker.next_month") { stepMonth(1) }
         }
-        let keyed = MeetingDayWindow.startOfDay(date)
-        if MeetingDayWindow.startOfDay(view.picker.dateValue) != keyed {
-            view.picker.dateValue = keyed
-        }
+        .frame(width: Self.cellWidth * 7 * scale)
     }
 
-    final class Coordinator: NSObject {
-        var onChange: (Date) -> Void
-
-        init(onChange: @escaping (Date) -> Void) {
-            self.onChange = onChange
+    private var weekdayRow: some View {
+        let calendar = Calendar.current
+        let symbols = calendar.veryShortStandaloneWeekdaySymbols
+        return HStack(spacing: 0) {
+            ForEach(0..<7, id: \.self) { column in
+                Text(symbols[(column + calendar.firstWeekday - 1) % 7])
+                    .font(.system(size: 9 * scale))
+                    .foregroundStyle(.secondary)
+                    .frame(width: Self.cellWidth * scale)
+            }
         }
-
-        @objc func valueChanged(_ sender: NSDatePicker) {
-            onChange(sender.dateValue)
-        }
-    }
-}
-
-/// Calendar picker whose header ● (between ◀ ▶) jumps to the current civil day / month.
-private final class TodayAwareDatePicker: NSDatePicker {
-    override func mouseDown(with event: NSEvent) {
-        let loc = convert(event.locationInWindow, from: nil)
-        if isInTodayControl(loc) {
-            dateValue = MeetingDayWindow.startOfDay(Date())
-            sendAction(action, to: target)
-            return
-        }
-        super.mouseDown(with: event)
+        .accessibilityHidden(true)
     }
 
-    /// Middle control in the trailing ◀ ● ▶ cluster at the top of the calendar.
-    private func isInTodayControl(_ p: NSPoint) -> Bool {
-        let headerH: CGFloat = 28
-        let inHeader = isFlipped
-            ? (p.y >= 0 && p.y <= headerH)
-            : (p.y >= bounds.height - headerH && p.y <= bounds.height)
-        guard inHeader else { return false }
-
-        // Three ~18pt controls; middle third is ● (“today”).
-        let clusterW: CGFloat = 54
-        let clusterMinX = bounds.maxX - clusterW - 4
-        guard p.x >= clusterMinX, p.x <= bounds.maxX - 4 else { return false }
-        let x = p.x - clusterMinX
-        let third = clusterW / 3
-        return x >= third && x < 2 * third
-    }
-}
-
-/// `frame` = scaled size (for SwiftUI / popover), `bounds` = intrinsic calendar size — AppKit scales the picker to fill.
-private final class ScalingDatePickerView: NSView {
-    let picker: TodayAwareDatePicker = {
-        let p = TodayAwareDatePicker(frame: .zero)
-        p.datePickerStyle = .clockAndCalendar
-        p.datePickerElements = [.yearMonthDay]
-        p.datePickerMode = .single
-        p.isBordered = false
-        p.drawsBackground = false
-        p.focusRingType = .none
-        p.calendar = .current
-        p.locale = .current
-        return p
-    }()
-
-    var scale: CGFloat = 1 {
-        didSet {
-            guard abs(scale - oldValue) > 0.000_1 else { return }
-            invalidateIntrinsicContentSize()
-            needsLayout = true
+    private var dayGrid: some View {
+        let days = MeetingDayWindow.monthGridDays(for: month)
+        return VStack(spacing: 0) {
+            ForEach(0..<6, id: \.self) { row in
+                HStack(spacing: 0) {
+                    ForEach(days[(row * 7)..<(row * 7 + 7)], id: \.self, content: dayCell)
+                }
+            }
         }
     }
 
-    private var baseSize = NSSize(width: 198, height: 148)
-
-    override var isFlipped: Bool { true }
-
-    override var intrinsicContentSize: NSSize {
-        NSSize(width: ceil(baseSize.width * scale), height: ceil(baseSize.height * scale))
-    }
-
-    override init(frame frameRect: NSRect) {
-        super.init(frame: frameRect)
-        addSubview(picker)
-    }
-
-    @available(*, unavailable)
-    required init?(coder _: NSCoder) {
-        fatalError("init(coder:) has not been implemented")
-    }
-
-    override func viewDidMoveToWindow() {
-        super.viewDidMoveToWindow()
-        refreshBaseSize()
-        syncBoundsToBaseSize()
-    }
-
-    override func setFrameSize(_ newSize: NSSize) {
-        super.setFrameSize(newSize)
-        // Keep bounds at the unscaled calendar size so AppKit magnifies content into `frame`.
-        syncBoundsToBaseSize()
-    }
-
-    override func layout() {
-        super.layout()
-        refreshBaseSize()
-        syncBoundsToBaseSize()
-        picker.frame = NSRect(origin: .zero, size: baseSize)
-    }
-
-    private func syncBoundsToBaseSize() {
-        let next = NSRect(origin: .zero, size: baseSize)
-        if bounds.size != baseSize {
-            bounds = next
+    private func dayCell(_ day: Date) -> some View {
+        let isSelected = MeetingDayWindow.isSameCalendarDay(day, selection)
+        let isToday = MeetingDayWindow.isSameCalendarDay(day, Date())
+        let inMonth = Calendar.current.isDate(day, equalTo: month, toGranularity: .month)
+        return Button { onSelect(day) } label: {
+            // Plain number: the zh date format would render "15日", too wide for a cell.
+            Text(verbatim: "\(Calendar.current.component(.day, from: day))")
+                .font(.system(size: 11 * scale, weight: isToday ? .bold : .regular))
+                .foregroundStyle(isSelected ? Color.white : isToday ? .accentColor : inMonth ? .primary : .secondary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
+                .frame(width: Self.cellWidth * scale, height: 18 * scale)
+                .background(RoundedRectangle(cornerRadius: 4 * scale).fill(isSelected ? Color.accentColor : .clear))
+                .contentShape(Rectangle())
         }
+        .buttonStyle(.plain)
+        .accessibilityLabel(Text(day, format: .dateTime.year().month(.wide).day().weekday(.wide)))
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 
-    private func refreshBaseSize() {
-        picker.sizeToFit()
-        let fitted = picker.fittingSize
-        guard fitted.width > 1, fitted.height > 1 else { return }
-        if fitted != baseSize {
-            baseSize = fitted
-            invalidateIntrinsicContentSize()
+    private func navButton(_ symbol: String, label: LocalizedStringKey, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.system(size: (symbol == "circle.fill" ? 6 : 9) * scale, weight: .semibold))
+                .foregroundStyle(.secondary)
+                .frame(width: 18 * scale, height: 18 * scale)
+                .contentShape(Rectangle())
         }
+        .buttonStyle(.plain)
+        .help(Text(label))
+        .accessibilityLabel(Text(label))
+    }
+
+    private func stepMonth(_ offset: Int) {
+        month = Calendar.current.date(byAdding: .month, value: offset, to: month) ?? month
     }
 }
 

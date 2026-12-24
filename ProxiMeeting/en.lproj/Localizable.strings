@@ -7,6 +7,8 @@
 "header.title.other_day" = "Meetings";
 "header.refresh" = "Refresh";
 "header.pick_date" = "Choose a date";
+"picker.previous_month" = "Previous month";
+"picker.next_month" = "Next month";
 
 /* Day strip */
 "strip.day_selection" = "Browse day";

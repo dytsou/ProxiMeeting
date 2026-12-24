@@ -117,7 +117,7 @@ final class AppearanceStore: ObservableObject {
         }
     }
 
-    /// Far-jump calendar scale (1 = intrinsic NSDatePicker size).
+    /// Far-jump calendar scale (1 = compact default size).
     static let datePickerScaleDefault: Double = 1
     static let datePickerScaleMin: Double = 1
     static let datePickerScaleMax: Double = 2.0

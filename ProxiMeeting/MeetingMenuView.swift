@@ -619,17 +619,29 @@ struct MeetingRow: View {
         return meeting.isPast && !meeting.isNow
     }
 
+    private var timeFontSize: Double { max(8, appearanceStore.fontSize - 1) }
+
+    /// Fits the widest time in the user's format ("下午10:30", "10:30 PM"), so the bars line up across rows.
+    private var timeColumnWidth: CGFloat {
+        let late = Calendar.current.date(bySettingHour: 22, minute: 30, second: 0, of: Date()) ?? Date()
+        let sample = late.formatted(date: .omitted, time: .shortened) as NSString
+        let font = NSFont.monospacedSystemFont(ofSize: timeFontSize, weight: .semibold)
+        return max(50, ceil(sample.size(withAttributes: [.font: font]).width))
+    }
+
     var body: some View {
         HStack(alignment: .center, spacing: 10) {
             // Time column
             VStack(alignment: .trailing, spacing: 1) {
                 Text(meeting.formattedStartTime)
-                    .font(.system(size: max(8, appearanceStore.fontSize - 1), weight: .semibold, design: .monospaced))
+                    .font(.system(size: timeFontSize, weight: .semibold, design: .monospaced))
                 Text(meeting.formattedEndTime)
                     .font(.system(size: max(7, appearanceStore.fontSize - 3), design: .monospaced))
                     .foregroundStyle(.secondary)
             }
-            .frame(width: 50, alignment: .trailing)
+            .lineLimit(1)
+            .fixedSize()
+            .frame(minWidth: timeColumnWidth, alignment: .trailing)
 
             // Status bar
             RoundedRectangle(cornerRadius: 2)

@@ -1003,7 +1003,7 @@ private struct FarJumpDatePicker: View {
             // Plain number: the zh date format would render "15日", too wide for a cell.
             Text(verbatim: "\(Calendar.current.component(.day, from: day))")
                 .font(.system(size: 11 * scale, weight: isToday ? .bold : .regular))
-                .foregroundStyle(isSelected ? Color.white : isToday ? .accentColor : inMonth ? .primary : .secondary)
+                .foregroundStyle(dayColor(isSelected: isSelected, isToday: isToday, inMonth: inMonth))
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)
                 .frame(width: Self.cellWidth * scale, height: 18 * scale)
@@ -1013,6 +1013,12 @@ private struct FarJumpDatePicker: View {
         .buttonStyle(.plain)
         .accessibilityLabel(Text(day, format: .dateTime.year().month(.wide).day().weekday(.wide)))
         .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+
+    private func dayColor(isSelected: Bool, isToday: Bool, inMonth: Bool) -> Color {
+        if isSelected { return .white }
+        if isToday { return .accentColor }
+        return inMonth ? .primary : .secondary
     }
 
     private func navButton(_ symbol: String, label: LocalizedStringKey, action: @escaping () -> Void) -> some View {

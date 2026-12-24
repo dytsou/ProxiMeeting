@@ -2,6 +2,9 @@ import SwiftUI
 import AppKit
 import Combine
 import OSLog
+#if canImport(ProxiMeetingCore)
+import ProxiMeetingCore
+#endif
 
 /// Unified logging for “tray not visible” reports (Console / `log show` — subsystem = bundle id, category = MenuBarTray).
 private enum TrayOSLog {
@@ -179,6 +182,14 @@ final class ProxiMeetingApplicationDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
+    /// Opening the app again is the way back to Settings while the menu bar item is hidden.
+    func applicationShouldHandleReopen(_: NSApplication, hasVisibleWindows _: Bool) -> Bool {
+        Task { @MainActor [weak self] in
+            self?.session?.statusBarController?.showPopoverAnchoredAtStatusItem()
+        }
+        return false
+    }
+
     func application(_ application: NSApplication, open urls: [URL]) {
         Task { @MainActor [weak self] in
             self?.handleDeepLinks(urls)
@@ -272,6 +283,7 @@ class StatusBarController: NSObject {
     private var statusItem: NSStatusItem
     private var popover: NSPopover
     private let joinPreferenceStore = JoinPreferenceStore()
+    private let calendarManager: CalendarManager
     private let calendarSelectionStore: CalendarSelectionStore
     private let appearanceStore = AppearanceStore()
     private let updateChecker = UpdateChecker()
@@ -285,6 +297,7 @@ class StatusBarController: NSObject {
     private var hasScheduledRelaunch = false
 
     init(manager: CalendarManager, calendarSelection: CalendarSelectionStore) {
+        calendarManager = manager
         calendarSelectionStore = calendarSelection
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         statusItem.isVisible = true
@@ -456,6 +469,17 @@ class StatusBarController: NSObject {
 
     /// Opens the transient popover (used by Raycast commands and `proximeeting://open-popover`).
     func showPopoverAnchoredAtStatusItem() {
+        guard statusItem.isVisible else {
+            statusItem.isVisible = true
+            // The button frame is stale until the menu bar lays the item out again.
+            DispatchQueue.main.async { [weak self] in self?.showPopoverAnchoredAtStatusItem() }
+            // Neighboring items may still be sliding, so re-anchor once they settle.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in
+                guard let self, self.popover.isShown, let button = self.statusItem.button else { return }
+                self.popover.positioningRect = button.bounds
+            }
+            return
+        }
         guard let button = statusItem.button else { return }
         guard !popover.isShown else {
             // Already open: re-key only. Do not post willShow (that resets browse day).
@@ -470,7 +494,23 @@ class StatusBarController: NSObject {
         popover.contentViewController?.view.window?.makeKey()
     }
 
+    private func updateVisibility() {
+        let hides = MeetingDayWindow.hidesMenuBarItem(
+            isEnabled: appearanceStore.hideWhenNoMeetings,
+            hasFetched: calendarManager.hasFetchedMeetings,
+            hasRemainingMeeting: currentMeeting != nil,
+            isPopoverShown: popover.isShown
+        )
+        guard statusItem.isVisible == hides else { return }
+        // AppKit deletes the user's ⌘-dragged position when the item hides, so put it back.
+        let positionKey = "NSStatusItem Preferred Position \(statusItem.autosaveName ?? "Item-0")"
+        let position = UserDefaults.standard.object(forKey: positionKey)
+        statusItem.isVisible = !hides
+        if hides { UserDefaults.standard.set(position, forKey: positionKey) }
+    }
+
     func update(meeting: Meeting?) {
+        updateVisibility()
         guard let button = statusItem.button else { return }
 
         let symbolName = meeting?.isNow == true ? "calendar.badge.clock" : "calendar"
@@ -550,5 +590,6 @@ extension StatusBarController: NSPopoverDelegate {
     func popoverDidClose(_: Notification) {
         BrowseDayKeyboardGate.popoverIsShown = false
         BrowseDayKeyboardGate.allowsArrowCapture = false
+        updateVisibility()
     }
 }

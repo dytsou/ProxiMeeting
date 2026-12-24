@@ -1410,6 +1410,15 @@ private struct AppearanceSettingsPane: View {
                     .pickerStyle(.segmented)
                 }
                 .padding(.vertical, 2)
+
+                Toggle(isOn: Binding(
+                    get: { appearanceStore.hideWhenNoMeetings },
+                    set: { appearanceStore.hideWhenNoMeetings = $0 }
+                )) {
+                    Text("settings.appearance.hide_when_no_meetings")
+                    Text("settings.appearance.hide_when_no_meetings.hint")
+                }
+                .padding(.vertical, 2)
             } header: {
                 Text("settings.appearance.section")
             }

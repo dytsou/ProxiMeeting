@@ -28,6 +28,15 @@ final class AppearanceStore: ObservableObject {
         }
     }
 
+    /// Hide the menu bar item while no meetings remain today (off by default).
+    var hideWhenNoMeetings: Bool {
+        get { defaults.bool(forKey: "appearance.hideWhenNoMeetings") }
+        set {
+            defaults.set(newValue, forKey: "appearance.hideWhenNoMeetings")
+            objectWillChange.send()
+        }
+    }
+
     var fontSize: Double {
         get {
             let v = defaults.double(forKey: "appearance.fontSize")

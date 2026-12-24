@@ -17,57 +17,6 @@ private enum TrayOSLog {
     }
 }
 
-// #region agent log
-/// NDJSON instrumentation for Cursor debug sessions (writes to workspace `.cursor/debug-*.log`).
-private enum AgentDebugNDJSON {
-    static let path = "/Users/dytsou/src/ProxiMeeting/.cursor/debug-128e40.log"
-    static let sessionId = "128e40"
-
-    private struct Line: Encodable {
-        let sessionId: String
-        let runId: String
-        let timestamp: Int64
-        let hypothesisId: String
-        let location: String
-        let message: String
-        let data: [String: String]
-    }
-
-    /// - Note: synchronous append from MainActor call sites only; avoids reorder.
-    static func log(
-        runId: String = "pre-fix",
-        hypothesisId: String,
-        location: String,
-        message: String,
-        data: [String: String] = [:]
-    ) {
-        let payload = Line(
-            sessionId: sessionId,
-            runId: runId,
-            timestamp: Int64(Date().timeIntervalSince1970 * 1000),
-            hypothesisId: hypothesisId,
-            location: location,
-            message: message,
-            data: data
-        )
-        guard let json = try? JSONEncoder().encode(payload),
-              var text = String(data: json, encoding: .utf8) else { return }
-        text += "\n"
-        guard let chunk = text.data(using: .utf8) else { return }
-        let url = URL(fileURLWithPath: path)
-        do {
-            if !FileManager.default.fileExists(atPath: path) {
-                FileManager.default.createFile(atPath: path, contents: nil)
-            }
-            let h = try FileHandle(forWritingTo: url)
-            defer { try? h.close() }
-            try h.seekToEnd()
-            try h.write(contentsOf: chunk)
-        } catch {}
-    }
-}
-// #endregion
-
 /// Shared app state installed after `applicationDidFinishLaunching` so the status item attaches with a finalized activation policy (LSUIElement + delegates).
 @MainActor
 final class ApplicationSession {
@@ -81,15 +30,6 @@ final class ApplicationSession {
     }
 
     func installStatusBarIfNeeded() {
-        // #region agent log
-        let hadController = statusBarController != nil
-        AgentDebugNDJSON.log(
-            hypothesisId: "H2",
-            location: "ApplicationSession.installStatusBarIfNeeded.entry",
-            message: "entered",
-            data: ["alreadyHadController": hadController ? "true" : "false"]
-        )
-        // #endregion
         guard statusBarController == nil else {
             TrayOSLog.notice("installStatusBarIfNeeded: already installed — skipping")
             return
@@ -105,17 +45,6 @@ final class ProxiMeetingApplicationDelegate: NSObject, NSApplicationDelegate {
     weak var session: ApplicationSession?
 
     func applicationWillFinishLaunching(_: Notification) {
-        // #region agent log
-        AgentDebugNDJSON.log(
-            hypothesisId: "H5",
-            location: "ProxiMeetingApplicationDelegate.applicationWillFinishLaunching",
-            message: "willFinishLaunching",
-            data: [
-                "activationPolicyRaw": "\(NSApp.activationPolicy().rawValue)",
-                "bundleLeaf": Bundle.main.bundleURL.lastPathComponent
-            ]
-        )
-        // #endregion
         TrayOSLog.notice(
             "applicationWillFinishLaunching: bundle=\(Bundle.main.bundleURL.lastPathComponent) policyRaw=\(NSApp.activationPolicy().rawValue)"
         )
@@ -130,14 +59,6 @@ final class ProxiMeetingApplicationDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationDidFinishLaunching(_: Notification) {
-        // #region agent log
-        AgentDebugNDJSON.log(
-            hypothesisId: "H1",
-            location: "ProxiMeetingApplicationDelegate.applicationDidFinishLaunching",
-            message: "didFinishLaunching session wired",
-            data: ["sessionNil": session == nil ? "true" : "false"]
-        )
-        // #endregion
         TrayOSLog.notice("applicationDidFinishLaunching: scheduling immediate Tray Task + deferred retry")
         // First chance: ASAP on MainActor while still in launch transient.
         Task { @MainActor [weak self] in
@@ -147,14 +68,6 @@ final class ProxiMeetingApplicationDelegate: NSObject, NSApplicationDelegate {
             TrayOSLog.notice(
                 "tray-install pass A: policyRaw=\(NSApp.activationPolicy().rawValue)"
             )
-            // #region agent log
-            AgentDebugNDJSON.log(
-                hypothesisId: "H5",
-                location: "ProxiMeetingApplicationDelegate.trayPassA",
-                message: "pass A before install",
-                data: ["activationPolicyRaw": "\(NSApp.activationPolicy().rawValue)", "sessionNil": self?.session == nil ? "true" : "false"]
-            )
-            // #endregion
             self?.session?.installStatusBarIfNeeded()
         }
         // Second chance after SwiftUI / scene bootstrap has progressed one runloop.
@@ -168,14 +81,6 @@ final class ProxiMeetingApplicationDelegate: NSObject, NSApplicationDelegate {
             TrayOSLog.notice(
                 "tray-install pass B: policyRaw=\(NSApp.activationPolicy().rawValue)"
             )
-            // #region agent log
-            AgentDebugNDJSON.log(
-                hypothesisId: "H5",
-                location: "ProxiMeetingApplicationDelegate.trayPassB",
-                message: "pass B before install",
-                data: ["activationPolicyRaw": "\(NSApp.activationPolicy().rawValue)", "sessionNil": self?.session == nil ? "true" : "false"]
-            )
-            // #endregion
             Task { @MainActor [weak self] in
                 self?.session?.installStatusBarIfNeeded()
             }
@@ -227,17 +132,6 @@ final class ProxiMeetingApplicationDelegate: NSObject, NSApplicationDelegate {
             }
         }
     }
-
-    func applicationWillTerminate(_: Notification) {
-        // #region agent log
-        AgentDebugNDJSON.log(
-            hypothesisId: "H3",
-            location: "ProxiMeetingApplicationDelegate.applicationWillTerminate",
-            message: "willTerminate",
-            data: [:]
-        )
-        // #endregion
-    }
 }
 
 @main
@@ -256,18 +150,6 @@ struct ProxiMeetingApp: App {
             "ProxiMeetingApp.init: policyRaw=\(NSApplication.shared.activationPolicy().rawValue) bundleLeaf=\(Bundle.main.bundleURL.lastPathComponent)"
         )
         appDelegate.session = session
-        // #region agent log
-        AgentDebugNDJSON.log(
-            hypothesisId: "H1",
-            location: "ProxiMeetingApp.init",
-            message: "init session assigned to delegate",
-            data: [
-                "activationPolicyRaw": "\(NSApplication.shared.activationPolicy().rawValue)",
-                "bundleLeaf": Bundle.main.bundleURL.lastPathComponent,
-                "bundleIdentifier": Bundle.main.bundleIdentifier ?? ""
-            ]
-        )
-        // #endregion
     }
 
     // MenuBarExtra is no longer used — popover is managed by StatusBarController
@@ -375,49 +257,15 @@ class StatusBarController: NSObject {
         TrayOSLog.notice(
             "StatusBarController.init: isVisible=\(statusItem.isVisible) buttonNil=\(statusItem.button == nil)"
         )
-        // #region agent log
-        AgentDebugNDJSON.log(
-            hypothesisId: "H4",
-            location: "StatusBarController.init",
-            message: "after NSStatusItem wiring",
-            data: [
-                "isVisible": statusItem.isVisible ? "true" : "false",
-                "buttonNil": statusItem.button == nil ? "true" : "false"
-            ]
-        )
-        // #endregion
 
         DispatchQueue.main.async { [weak self] in
             guard let self, let btn = self.statusItem.button else {
                 TrayOSLog.notice("StatusBarController postLayout: button is nil")
-                // #region agent log
-                AgentDebugNDJSON.log(
-                    hypothesisId: "H4",
-                    location: "StatusBarController.postLayout",
-                    message: "button nil",
-                    data: [:]
-                )
-                // #endregion
                 return
             }
             TrayOSLog.notice(
                 "StatusBarController postLayout: w=\(String(format: "%.1f", btn.frame.width)) h=\(String(format: "%.1f", btn.frame.height)) hidden=\(btn.isHidden) inWindow=\(btn.window != nil)"
             )
-            // #region agent log
-            AgentDebugNDJSON.log(
-                hypothesisId: "H4",
-                location: "StatusBarController.postLayout",
-                message: "layout",
-                data: [
-                    "w": String(format: "%.1f", btn.frame.width),
-                    "h": String(format: "%.1f", btn.frame.height),
-                    "buttonHidden": btn.isHidden ? "true" : "false",
-                    "inWindow": btn.window != nil ? "true" : "false",
-                    "nsAppHidden": NSApp.isHidden ? "true" : "false",
-                    "nsAppActive": NSApp.isActive ? "true" : "false"
-                ]
-            )
-            // #endregion
         }
 
         // Homebrew upgrades replace the app on disk while it is running.

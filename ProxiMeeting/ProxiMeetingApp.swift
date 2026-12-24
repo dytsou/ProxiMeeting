@@ -529,7 +529,7 @@ class StatusBarController: NSObject {
         // terminate would leave the menu bar empty after a brew replace-without-quit.
         let bundleURL = Bundle.main.bundleURL
         let config = NSWorkspace.OpenConfiguration()
-        config.activates = true
+        config.activates = false
         config.createsNewApplicationInstance = true
         NSWorkspace.shared.openApplication(at: bundleURL, configuration: config) { [weak self] app, error in
             Task { @MainActor in

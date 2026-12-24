@@ -27,7 +27,7 @@ A macOS menu bar app that shows your next meeting at a glance.
 - **Calendars:** **Settings → Calendars** limits which Apple Calendar sources are read
 - **Appearance:** **Settings → Appearance** adjusts list/menu-bar fonts, title length, and whether today's past events are **Hidden** or **Faded**
 - Refreshes every 60 seconds and on calendar changes
-- Daily update check (GitHub Releases); the in-app update button upgrades with Homebrew when Homebrew installed the app, otherwise installs the release with administrator rights, then reopens the app. Updates install automatically by default; turn this off in **Settings → Updates**
+- Daily update check (GitHub Releases); the in-app update button upgrades with Homebrew when Homebrew installed the app, otherwise installs the release with administrator rights, then reopens the app. Updates install in the background by default, followed by a notification; turn this off in **Settings → Updates**
 - Supports English and Traditional Chinese (follows system language)
 
 ## Requirements

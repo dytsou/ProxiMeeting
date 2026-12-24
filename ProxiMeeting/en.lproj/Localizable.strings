@@ -44,6 +44,7 @@
 "update.available.title" = "Update available (%@)";
 "update.installing.title" = "Installing update (%@)…";
 "update.failed.title" = "Update failed. Download %@ manually";
+"update.installed.title" = "ProxiMeeting was updated to version %@";
 "update.admin_prompt" = "ProxiMeeting wants to install version %@.";
 
 /* Settings */
@@ -74,7 +75,7 @@
 "settings.tab.appearance" = "Appearance";
 "settings.tab.updates" = "Updates";
 "settings.updates.automatic" = "Install updates automatically";
-"settings.updates.automatic_hint" = "Checks once a day, then installs and reopens ProxiMeeting. If macOS requires an administrator, the update button stays in the menu instead. macOS may ask for calendar access again after an update.";
+"settings.updates.automatic_hint" = "Checks once a day, installs in the background, and notifies you when ProxiMeeting has been updated. If macOS requires an administrator, the update button stays in the menu instead. macOS may ask for calendar access again after an update.";
 "settings.appearance.section" = "Display";
 "settings.appearance.font_size" = "List font size";
 "settings.appearance.menu_bar_title_font_size" = "Menu bar title font";

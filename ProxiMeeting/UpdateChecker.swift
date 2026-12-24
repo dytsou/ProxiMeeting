@@ -1,4 +1,5 @@
 import Foundation
+import UserNotifications
 
 private enum UpdateDefaultsKeys {
     static let lastUpdateCheckDate = "updates.lastUpdateCheckDate"
@@ -6,6 +7,7 @@ private enum UpdateDefaultsKeys {
     static let availableDownloadURL = "updates.availableDownloadURL"
     static let lastSeenAppVersion = "updates.lastSeenAppVersion"
     static let automaticallyInstalls = "updates.automaticallyInstalls"
+    static let automaticallyInstalledVersion = "updates.automaticallyInstalledVersion"
 }
 
 private struct GitHubLatestRelease: Decodable {
@@ -96,6 +98,9 @@ final class UpdateChecker: ObservableObject {
     func start() {
         applyDevOverridesIfNeeded()
         Task { [weak self] in
+            await self?.notifyAfterAutomaticInstall()
+        }
+        Task { [weak self] in
             await self?.checkIfNeeded()
             await self?.scheduleNextDailyCheck()
         }
@@ -183,6 +188,9 @@ final class UpdateChecker: ObservableObject {
 
         switch result {
         case .installed:
+            if !asAdministrator {
+                defaults.set(version, forKey: UpdateDefaultsKeys.automaticallyInstalledVersion)
+            }
             clearAvailableUpdate()
             installState = .idle
             onInstalled?()
@@ -191,6 +199,20 @@ final class UpdateChecker: ObservableObject {
         case .failed:
             installState = asAdministrator ? .failed : .idle
         }
+    }
+
+    /// The old version records an automatic install; the new version reports it once it is running.
+    private func notifyAfterAutomaticInstall() async {
+        guard let version = defaults.string(forKey: UpdateDefaultsKeys.automaticallyInstalledVersion),
+              version == Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
+        else { return }
+        defaults.removeObject(forKey: UpdateDefaultsKeys.automaticallyInstalledVersion)
+
+        let center = UNUserNotificationCenter.current()
+        guard (try? await center.requestAuthorization(options: [.alert])) == true else { return }
+        let content = UNMutableNotificationContent()
+        content.title = String(format: NSLocalizedString("update.installed.title", comment: ""), version)
+        try? await center.add(UNNotificationRequest(identifier: "update.installed", content: content, trigger: nil))
     }
 
     private func setAvailableUpdate(version: String, downloadURL: URL) {

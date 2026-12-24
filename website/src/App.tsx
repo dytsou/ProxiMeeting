@@ -90,10 +90,7 @@ function MenuBar({ content: c }: Props) {
       </nav>
       <div className="tray">
         <div className="item" aria-hidden="true">
-          <svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.3">
-            <rect x="2" y="3" width="12" height="11" rx="1.5" />
-            <path d="M2 6h12M5 1.500v3M11 1.500v3" />
-          </svg>
+          <CalendarIcon />
           <span>
             <small>10:00 – 10:30</small>
             <b>{c.menuBar.meeting}</b>
@@ -103,5 +100,18 @@ function MenuBar({ content: c }: Props) {
         <span className="clock" aria-hidden="true">{c.menuBar.clock}</span>
       </div>
     </header>
+  )
+}
+
+/** Matches the calendar icon the app shows in the menu bar. */
+function CalendarIcon() {
+  return (
+    <svg viewBox="0 0 292 270" width="17" height="16" fill="currentColor">
+      <path
+        fillRule="evenodd"
+        d="M44 0H248a44 44 0 0 1 44 44V226a44 44 0 0 1-44 44H44a44 44 0 0 1-44-44V44A44 44 0 0 1 44 0ZM41 67a18 18 0 0 0-18 18V228a18 18 0 0 0 18 18H251a18 18 0 0 0 18-18V85a18 18 0 0 0-18-18Z"
+      />
+      <path d="M111 98h22v22h-22ZM160 98h22v22h-22ZM208 98h22v22h-22ZM62 146h22v22h-22ZM111 146h22v22h-22ZM160 146h22v22h-22ZM208 146h22v22h-22ZM62 194h22v22h-22ZM111 194h22v22h-22ZM160 194h22v22h-22Z" />
+    </svg>
   )
 }

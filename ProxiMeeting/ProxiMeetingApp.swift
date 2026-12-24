@@ -292,6 +292,7 @@ class StatusBarController: NSObject {
     private var appearanceCancellable: AnyCancellable?
     private var sizeObservation: NSKeyValueObservation?
     private var dismissPopoverObserver: NSObjectProtocol?
+    private var statusItemMoveCancellable: AnyCancellable?
     private var wakeObserver: NSObjectProtocol?
     private var upgradeRelaunchTimer: Timer?
     private var hasScheduledRelaunch = false
@@ -361,11 +362,21 @@ class StatusBarController: NSObject {
                 guard let self, self.popover.isShown else { return }
                 BrowseDayKeyboardGate.popoverIsShown = false
                 BrowseDayKeyboardGate.allowsArrowCapture = false
-                self.popover.performClose(nil)
+                self.popover.close()
             }
         }
 
         popover.delegate = self
+
+        // The status item shifts when its title or a neighbouring item changes; NSPopover does not follow.
+        statusItemMoveCancellable = NotificationCenter.default.publisher(for: NSWindow.didMoveNotification)
+            .merge(with: NotificationCenter.default.publisher(for: NSWindow.didResizeNotification))
+            .filter { [weak self] note in
+                guard let window = self?.statusItem.button?.window else { return false }
+                return note.object as? NSWindow === window
+            }
+            .receive(on: RunLoop.main)
+            .sink { [weak self] _ in self?.reanchorPopover() }
 
         wakeObserver = NSWorkspace.shared.notificationCenter.addObserver(
             forName: NSWorkspace.didWakeNotification,
@@ -455,12 +466,19 @@ class StatusBarController: NSObject {
         appearanceCancellable?.cancel()
     }
 
+    /// Moves an already open popover back under the status item.
+    private func reanchorPopover() {
+        guard popover.isShown, let button = statusItem.button else { return }
+        popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
+    }
+
     @objc private func togglePopover() {
         guard let button = statusItem.button else { return }
         if popover.isShown {
             BrowseDayKeyboardGate.popoverIsShown = false
             BrowseDayKeyboardGate.allowsArrowCapture = false
-            popover.performClose(nil)
+            // performClose refuses while the date picker is open; close() takes nested popovers with it.
+            popover.close()
         } else {
             NSApp.activate(ignoringOtherApps: true)
             BrowseDayKeyboardGate.popoverIsShown = true

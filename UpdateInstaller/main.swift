@@ -61,6 +61,7 @@ private final class UpdateInstaller: NSObject, UpdateInstalling, NSXPCListenerDe
     /// The brew whose Caskroom links to `app`, or nil when Homebrew did not install this copy.
     private static func brewManaging(_ app: URL) -> String? {
         let fm = FileManager.default
+        // NOSONAR: fixed system path
         return ["/opt/homebrew", "/usr/local"].first { prefix in
             let cask = "\(prefix)/Caskroom/proximeeting"
             let versions = (try? fm.contentsOfDirectory(atPath: cask)) ?? []
@@ -81,6 +82,7 @@ private final class UpdateInstaller: NSObject, UpdateInstalling, NSXPCListenerDe
         }
         // brew verified the SHA-256, but it quarantines ad-hoc signed upgrades and Gatekeeper then blocks the relaunch.
         // shortcut: skips Gatekeeper, remove once releases are signed with a Developer ID and notarized.
+        // NOSONAR: fixed system path
         _ = try run("/usr/bin/xattr", ["-dr", "com.apple.quarantine", app.path])
     }
 
@@ -106,8 +108,10 @@ private final class UpdateInstaller: NSObject, UpdateInstalling, NSXPCListenerDe
             zip.path, String(digest.dropFirst("sha256:".count)), version, app.path,
         ]
         guard let adminPrompt else {
+            // NOSONAR: fixed system path
             return try run("/bin/sh", command)
         }
+        // NOSONAR: fixed system path
         return try run("/usr/bin/osascript", ["-e", Self.adminScript, adminPrompt] + command)
     }
 

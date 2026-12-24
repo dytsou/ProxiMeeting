@@ -36,48 +36,29 @@ export function getContent(lang: string) {
     },
     day: {
       title: t('A day with ProxiMeeting', 'ProxiMeeting 的一天'),
+      /** Time, then title and text. */
       rows: [
-        {
-          time: '08:55',
-          title: t('See what’s next', '看下一場是什麼'),
-          text: t(
-            'The time and title of your next meeting sit near the clock. When a meeting ends, the following one takes its place.',
-            '下一場會議的時間和名稱就在時鐘附近。會議結束後，會自動換成再下一場。',
-          ),
-        },
-        {
-          time: '10:00',
-          title: t('Join in one click', '一鍵加入'),
-          text: t(
-            'If the event has a video link in its URL, notes or location, you get a join button next to it.',
-            '只要活動的網址、備註或地點裡有視訊連結，旁邊就會出現加入按鈕。',
-          ),
-        },
-        {
-          time: '11:30',
-          title: t('Check another day', '看其他日期'),
-          text: t(
-            'Press the left and right arrow keys to change days, or pick a date. Dots under each day show how many meetings it has.',
-            '按左右方向鍵換日期，也可以直接選某一天。日期下方的圓點代表當天有幾場會議。',
-          ),
-        },
-        {
-          time: '14:00',
-          title: t('Skip a meeting', '跳過一場會議'),
-          text: t(
-            'Archive a meeting you won’t attend and the menu bar shows the next one instead.',
-            '把不參加的會議封存，選單列就會改顯示下一場。',
-          ),
-        },
-        {
-          time: '18:00',
-          title: t('Finish for the day', '今天的會議結束了'),
-          text: t(
-            'You can have the menu bar item hide itself once today’s meetings are over. It comes back when there’s another one.',
-            '你可以設定在當天會議結束後隱藏選單列圖示，有下一場時會再出現。',
-          ),
-        },
-      ],
+        ['08:55', t(
+          ['See what’s next', 'The time and title of your next meeting sit near the clock. When a meeting ends, the following one takes its place.'],
+          ['看下一場是什麼', '下一場會議的時間和名稱就在時鐘附近。會議結束後，會自動換成再下一場。'],
+        )],
+        ['10:00', t(
+          ['Join in one click', 'If the event has a video link in its URL, notes or location, you get a join button next to it.'],
+          ['一鍵加入', '只要活動的網址、備註或地點裡有視訊連結，旁邊就會出現加入按鈕。'],
+        )],
+        ['11:30', t(
+          ['Check another day', 'Press the left and right arrow keys to change days, or pick a date. Dots under each day show how many meetings it has.'],
+          ['看其他日期', '按左右方向鍵換日期，也可以直接選某一天。日期下方的圓點代表當天有幾場會議。'],
+        )],
+        ['14:00', t(
+          ['Skip a meeting', 'Archive a meeting you won’t attend and the menu bar shows the next one instead.'],
+          ['跳過一場會議', '把不參加的會議封存，選單列就會改顯示下一場。'],
+        )],
+        ['18:00', t(
+          ['Finish for the day', 'You can have the menu bar item hide itself once today’s meetings are over. It comes back when there’s another one.'],
+          ['今天的會議結束了', '你可以設定在當天會議結束後隱藏選單列圖示，有下一場時會再出現。'],
+        )],
+      ] satisfies [string, string[]][],
     },
     links: {
       title: t('Works with your video calls', '支援常用的視訊會議'),

@@ -16,6 +16,17 @@
 	<string>1.0</string>
 	<key>CFBundleVersion</key>
 	<string>1</string>
+	<key>HomebrewPrefixes</key>
+	<array>
+		<string>/opt/homebrew</string>
+		<string>/usr/local</string>
+	</array>
+	<key>OsascriptPath</key>
+	<string>/usr/bin/osascript</string>
+	<key>ShellPath</key>
+	<string>/bin/sh</string>
+	<key>XattrPath</key>
+	<string>/usr/bin/xattr</string>
 	<key>XPCService</key>
 	<dict>
 		<key>JoinExistingSession</key>

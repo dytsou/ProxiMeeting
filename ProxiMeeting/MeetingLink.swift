@@ -23,7 +23,7 @@ public enum MeetingLink {
         let lower = text.lowercased()
         if patterns.contains(where: { lower.contains($0) }) { return true }
         // Scheduled Webex meetings put the site name in between: acme.webex.com/acme/j.php?MTID=…
-        return lower.contains("webex.com/") && lower.contains("/j.php?mtid=")
+        return lower.contains("webex.com/") && lower.contains("j.php?mtid=")
     }
 
     /// The URL that opens an `https` link directly in the Zoom or Teams app, or `nil` when there is no such form.
@@ -42,12 +42,12 @@ public enum MeetingLink {
         guard ["zoom.us", "zoomgov.com"].contains(where: { host == $0 || host.hasSuffix("." + $0) }),
               path.count >= 3, path[1] == "j" else { return nil }
         components.scheme = "zoommtg"
-        components.path = "/join"
+        components.path = ""
         components.queryItems = [
             URLQueryItem(name: "action", value: "join"),
             URLQueryItem(name: "confno", value: path[2]),
         ] + (components.queryItems ?? [])
         components.fragment = nil
-        return components.url
+        return components.url?.appendingPathComponent("join")
     }
 }

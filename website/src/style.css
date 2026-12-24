@@ -18,7 +18,10 @@
 }
 
 * { box-sizing: border-box; margin: 0; }
-html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
+html { -webkit-text-size-adjust: 100%; }
+@media (prefers-reduced-motion: no-preference) {
+  html { scroll-behavior: smooth; }
+}
 body {
   font: 400 1.125rem/1.6 "Schibsted Grotesk", "PingFang TC", "Noto Sans TC", sans-serif;
   color: var(--ink);
@@ -111,7 +114,7 @@ h1 { font-size: clamp(2.6rem, 5.6vw, 4.75rem); font-weight: 750; letter-spacing:
 .install > p { margin-top: 18px; max-width: 65ch; }
 .install h3 { margin-top: 44px; }
 .cmd { position: relative; display: flex; align-items: center; gap: 12px; margin-top: 14px; padding: 10px 10px 10px 22px; border-radius: 14px; background: var(--ink); color: var(--cream); }
-.cmd pre { flex: 1; min-width: 0; overflow-x: auto; padding-block: 8px; font: 1rem/1.5 ui-monospace, "SF Mono", Menlo, monospace; }
+.cmd pre { flex: 1; min-width: 0; white-space: pre-wrap; overflow-wrap: anywhere; padding-block: 8px; font: 1rem/1.5 ui-monospace, "SF Mono", Menlo, monospace; }
 .cmd button { flex: none; min-height: 42px; padding-inline: 20px; border: 0; border-radius: 9px; background: var(--cream); color: var(--ink); font: inherit; font-size: 1rem; font-weight: 600; cursor: pointer; }
 .cmd button:hover { background: #fff; }
 .cmd :focus-visible { outline-color: var(--soft); }

@@ -12,14 +12,15 @@
 
 在 Mac 選單列顯示下一場會議的 macOS 小工具。
 
-![Screenshot](./ProxiMeeting/screenshot-v2.3.0.jpg)
+**官網：** [proximeeting.pages.dev](https://proximeeting.pages.dev/zh-hant/)
+
+<img src="./.github/images/screenshot-zh-Hant.png" alt="ProxiMeeting 面板：上方是日期列，下方是今天的三場會議，各有加入按鈕" width="366" />
 
 ## 功能
 
-- 在選單列顯示下一場會議的開始時間
-- 會議進行中時顯示「進行中」
+- 在選單列顯示下一場會議的時間與名稱；會議進行中時，行事曆圖示會改變
 - 點擊展開目前瀏覽日的會議清單（開啟時捲動到第一場尚未結束的會議）
-- **瀏覽其他日期：** 左右方向鍵或標題列日期控制（約可看昨天到兩週後；接近邊界時視窗可再延伸）
+- **瀏覽其他日期：** 按左右方向鍵、點日期列，或從標題列選擇任一天。日期下方的圓點代表當天有幾場會議
 - 拖曳彈出視窗右下角可調整大小
 - 可從清單封存會議，使其不再出現在選單列；已封存項目仍會以淡化列顯示於彈出視窗，可用同樣方式取消封存。週期性會議只會封存該場次。在**過去的會議 → 淡化**時，已結束項目也會以淡化列顯示
 - 不顯示已取消的會議，以及您已拒絕的會議
@@ -197,10 +198,10 @@ ProxiMeeting/
     ├── ProxiMeetingApp.swift        # App 進入點 + 選單列 label
     ├── CalendarManager.swift       # EventKit + 視訊連結偵測 + 封存
     ├── CalendarSelectionStore.swift # UserDefaults：要納入的行事曆
-    ├── JoinPreferenceStore.swift   # UserDefaults：各服務以 App 或瀏覽器開啟
+    ├── JoinPreferenceStore.swift   # UserDefaults：Zoom 與 Teams 以 App 或瀏覽器開啟
     ├── AppearanceStore.swift       # UserDefaults：字體、過去會議顯示、彈出視窗大小
     ├── MeetingDayWindow.swift      # 多日瀏覽視窗計算
-    ├── MeetingLink.swift           # 視訊連結比對規則
+    ├── MeetingLink.swift           # 視訊連結比對規則、Zoom／Teams App 連結
     ├── MeetingMenuView.swift       # 彈出視窗 UI、設定、調整大小
     ├── UpdateChecker.swift         # GitHub Releases 更新檢查
     ├── UpdateInstalling.swift      # 與 UpdateInstaller 溝通的 XPC 介面

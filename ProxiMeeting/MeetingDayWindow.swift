@@ -220,6 +220,20 @@ public enum MeetingDayWindow {
         ).count
     }
 
+    // MARK: - Occurrence identity
+
+    /// EventKit gives every occurrence of a recurring event the same identifier, so the start date is added.
+    public static func occurrenceID(eventIdentifier: String, startDate: Date) -> String {
+        "\(eventIdentifier)|\(Int(startDate.timeIntervalSince1970))"
+    }
+
+    /// Whether an `occurrenceID` starts after `now`. Such archives are kept even when their day is not loaded.
+    public static func isUpcomingOccurrenceID(_ id: String, now: Date) -> Bool {
+        guard let separator = id.lastIndex(of: "|"),
+              let start = TimeInterval(id[id.index(after: separator)...]) else { return false }
+        return start > now.timeIntervalSince1970
+    }
+
     // MARK: - Filtering
 
     public static func isSameCalendarDay(_ a: Date, _ b: Date, calendar: Calendar = .current) -> Bool {

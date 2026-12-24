@@ -424,4 +424,29 @@ final class MeetingDayWindowTests: XCTestCase {
         XCTAssertTrue(MeetingDayWindow.isSameCalendarDay(today, fixedNow, calendar: calendar))
         XCTAssertFalse(MeetingDayWindow.isSameCalendarDay(future, fixedNow, calendar: calendar))
     }
+
+    func testOccurrencesOfARecurringEventAreArchivedSeparately() {
+        let today = MeetingDayWindow.occurrenceID(eventIdentifier: "a|b", startDate: fixedNow)
+        let tomorrow = MeetingDayWindow.occurrenceID(
+            eventIdentifier: "a|b",
+            startDate: MeetingDayWindow.stepDay(fixedNow, by: 1, calendar: calendar)
+        )
+        XCTAssertNotEqual(today, tomorrow)
+        XCTAssertTrue(MeetingDayWindow.isUpcomingOccurrenceID(tomorrow, now: fixedNow))
+        XCTAssertFalse(MeetingDayWindow.isUpcomingOccurrenceID(today, now: fixedNow))
+        XCTAssertFalse(MeetingDayWindow.isUpcomingOccurrenceID("legacy-id", now: fixedNow))
+    }
+
+    func testMeetingLinkDetection() {
+        for link in [
+            "https://us02web.zoom.us/j/123", "https://us02web.zoom.us/w/123", "https://acme.zoomgov.com/j/1",
+            "https://teams.live.com/meet/9312", "https://acme.webex.com/acme/j.php?MTID=m123",
+            "HTTPS://MEET.GOOGLE.COM/abc-defg-hij",
+        ] {
+            XCTAssertTrue(MeetingLink.isPresent(in: link), link)
+        }
+        for link in ["https://acme.webex.com/acme/globalcallin.php", "https://zoom.us/pricing", "https://example.com/j.php?MTID=1"] {
+            XCTAssertFalse(MeetingLink.isPresent(in: link), link)
+        }
+    }
 }

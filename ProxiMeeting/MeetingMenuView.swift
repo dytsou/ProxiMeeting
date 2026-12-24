@@ -436,42 +436,23 @@ private struct ContentView: View {
         if !manager.isAuthorized {
             UnauthorizedView()
         } else {
-            let fadeMode = appearanceStore.pastEventsDisplay == .fade
+            // Archived meetings always stay listed (faded) so they can be unarchived.
             let meetings = manager.meetings(
                 for: browseDay,
-                includeEnded: fadeMode,
-                includeArchived: fadeMode
+                includeEnded: appearanceStore.pastEventsDisplay == .fade,
+                includeArchived: true
             )
-            let isToday = MeetingDayWindow.isSameCalendarDay(browseDay, Date())
-            let anchorID = meetings.first { meeting in
-                !meeting.isPast && !manager.isArchived(meeting.id)
-            }?.id
-
-            if !meetings.isEmpty, !(isToday && anchorID == nil) {
-                // Remaining meetings exist: open on the first one; scroll up for past/archived.
+            if meetings.isEmpty {
+                NoMeetingsView(browseDay: browseDay)
+            } else {
+                // Today opens on the first remaining meeting; scroll up for past/archived.
+                let isToday = MeetingDayWindow.isSameCalendarDay(browseDay, Date())
+                let anchorID = meetings.first { !$0.isPast && !manager.isArchived($0.id) }?.id
                 MeetingListView(
                     meetings: meetings,
                     initialAnchorID: isToday ? anchorID : nil,
                     listScrollEpoch: listScrollEpoch
                 )
-            } else if isToday {
-                // Nothing remaining — still list archived (and faded past) so they can be unarchived.
-                let recoverable = manager.meetings(
-                    for: browseDay,
-                    includeEnded: fadeMode,
-                    includeArchived: true
-                )
-                if recoverable.isEmpty {
-                    NoMeetingsView(browseDay: browseDay)
-                } else {
-                    MeetingListView(
-                        meetings: recoverable,
-                        initialAnchorID: nil,
-                        listScrollEpoch: listScrollEpoch
-                    )
-                }
-            } else {
-                NoMeetingsView(browseDay: browseDay)
             }
         }
     }
@@ -633,8 +614,8 @@ struct MeetingRow: View {
     }
 
     private var isFaded: Bool {
-        guard appearanceStore.pastEventsDisplay == .fade else { return false }
         if isArchived { return true }
+        guard appearanceStore.pastEventsDisplay == .fade else { return false }
         return meeting.isPast && !meeting.isNow
     }
 

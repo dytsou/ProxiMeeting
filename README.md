@@ -21,7 +21,8 @@ A macOS menu bar app that shows your next meeting at a glance.
 - Popup list of meetings for the day you are browsing (opens scrolled to the first remaining meeting)
 - **Browse other days:** left/right arrows or the header date control (yesterday through about two weeks ahead; window can extend as you near the edge)
 - Drag the bottom-trailing corner to resize the popover
-- Archive a meeting from the list to hide it from the menu-bar tray (restore the same way); with **Past events → Fade**, archived and ended items stay in the popover faded
+- Archive a meeting from the list to hide it from the menu-bar tray ; it stays in the popover faded, so you can restore it the same way. Only that occurrence of a recurring meeting is archived. With **Past events → Fade**, ended items stay faded too
+- Leaves out canceled meetings and meetings you declined
 - Auto-detects video conferencing links (Zoom, Google Meet, Teams, Webex, Whereby)
 - One-click join button for detected meeting links; **Settings → Meeting links** sets **App** vs **browser** per provider (Zoom, Google Meet, Teams, Webex, Whereby)
 - **Calendars:** **Settings → Calendars** limits which Apple Calendar sources are read
@@ -199,6 +200,7 @@ ProxiMeeting/
     ├── JoinPreferenceStore.swift   # UserDefaults: App vs browser per service
     ├── AppearanceStore.swift       # UserDefaults: fonts, past-events display, popover size
     ├── MeetingDayWindow.swift      # Multi-day browse window math
+    ├── MeetingLink.swift           # Video link patterns
     ├── MeetingMenuView.swift       # Popup UI, settings sheets, resize handle
     ├── UpdateChecker.swift         # GitHub Releases update check
     ├── UpdateInstalling.swift      # XPC interface to UpdateInstaller
@@ -215,9 +217,9 @@ ProxiMeeting/
 
 | Service         | Domain                |
 | --------------- | --------------------- |
-| Zoom            | `zoom.us`             |
+| Zoom            | `zoom.us`, `zoomgov.com` |
 | Google Meet     | `meet.google.com`     |
-| Microsoft Teams | `teams.microsoft.com` |
+| Microsoft Teams | `teams.microsoft.com`, `teams.live.com` |
 | Webex           | `webex.com`           |
 | Whereby         | `whereby.com`         |
 

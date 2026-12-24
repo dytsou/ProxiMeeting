@@ -24,6 +24,7 @@ SWIFT_SRCS := \
 	$(SRC)/AppearanceStore.swift \
 	$(SRC)/AppDebug.swift \
 	$(SRC)/MeetingDayWindow.swift \
+	$(SRC)/MeetingLink.swift \
 	$(SRC)/MeetingMenuView.swift \
 	$(SRC)/ProxiMeetingApp.swift \
 	$(SRC)/String+HalfwidthPrefix.swift \

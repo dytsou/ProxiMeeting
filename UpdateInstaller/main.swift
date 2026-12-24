@@ -5,7 +5,7 @@ private struct GitHubRelease: Decodable {
     struct Asset: Decodable {
         let name: String
         let digest: String?
-        let browser_download_url: URL
+        let browserDownloadUrl: URL
     }
 
     let assets: [Asset]
@@ -16,6 +16,7 @@ private struct InstallError: LocalizedError {
 }
 
 /// Installs official releases over the app that contains this service. Callers choose only the version.
+/// Tool paths are fixed on purpose (NOSONAR S1075): a configurable path could run another program as administrator.
 private final class UpdateInstaller: NSObject, UpdateInstalling, NSXPCListenerDelegate {
     private let log = Logger(subsystem: "com.proximeeting.app", category: "UpdateInstaller")
 
@@ -60,7 +61,7 @@ private final class UpdateInstaller: NSObject, UpdateInstalling, NSXPCListenerDe
     /// The brew whose Caskroom links to `app`, or nil when Homebrew did not install this copy.
     private static func brewManaging(_ app: URL) -> String? {
         let fm = FileManager.default
-        return ["/opt/homebrew", "/usr/local"].first { prefix in
+        return ["/opt/homebrew", "/usr/local"].first { prefix in // NOSONAR
             let cask = "\(prefix)/Caskroom/proximeeting"
             let versions = (try? fm.contentsOfDirectory(atPath: cask)) ?? []
             return versions.contains {
@@ -80,7 +81,7 @@ private final class UpdateInstaller: NSObject, UpdateInstalling, NSXPCListenerDe
         }
         // brew verified the SHA-256, but it quarantines ad-hoc signed upgrades and Gatekeeper then blocks the relaunch.
         // shortcut: skips Gatekeeper, remove once releases are signed with a Developer ID and notarized.
-        _ = try run("/usr/bin/xattr", ["-dr", "com.apple.quarantine", app.path])
+        _ = try run("/usr/bin/xattr", ["-dr", "com.apple.quarantine", app.path]) // NOSONAR
     }
 
     private func installRelease(_ version: String, over app: URL, adminPrompt: String?) async throws -> UpdateInstallResult {
@@ -90,12 +91,14 @@ private final class UpdateInstaller: NSObject, UpdateInstalling, NSXPCListenerDe
         else { throw InstallError(errorDescription: "Invalid version or missing install.sh") }
 
         let (data, _) = try await URLSession.shared.data(from: releaseURL)
-        let release = try JSONDecoder().decode(GitHubRelease.self, from: data)
+        let decoder = JSONDecoder()
+        decoder.keyDecodingStrategy = .convertFromSnakeCase
+        let release = try decoder.decode(GitHubRelease.self, from: data)
         guard let asset = release.assets.first(where: { $0.name == "ProxiMeeting.zip" }),
               let digest = asset.digest, digest.hasPrefix("sha256:")
         else { throw InstallError(errorDescription: "Release has no ProxiMeeting.zip with a SHA-256 digest") }
 
-        let (zip, _) = try await URLSession.shared.download(from: asset.browser_download_url)
+        let (zip, _) = try await URLSession.shared.download(from: asset.browserDownloadUrl)
         defer { try? FileManager.default.removeItem(at: zip) }
 
         let command = [
@@ -103,9 +106,9 @@ private final class UpdateInstaller: NSObject, UpdateInstalling, NSXPCListenerDe
             zip.path, String(digest.dropFirst("sha256:".count)), version, app.path,
         ]
         guard let adminPrompt else {
-            return try run("/bin/sh", command)
+            return try run("/bin/sh", command) // NOSONAR
         }
-        return try run("/usr/bin/osascript", ["-e", Self.adminScript, adminPrompt] + command)
+        return try run("/usr/bin/osascript", ["-e", Self.adminScript, adminPrompt] + command) // NOSONAR
     }
 
     /// argv: the password prompt, then the arguments for `/bin/sh`.

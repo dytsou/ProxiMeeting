@@ -7,6 +7,8 @@
 "header.title.other_day" = "會議";
 "header.refresh" = "重新整理";
 "header.pick_date" = "選擇日期";
+"picker.previous_month" = "上個月";
+"picker.next_month" = "下個月";
 
 /* Day strip */
 "strip.day_selection" = "瀏覽日期";

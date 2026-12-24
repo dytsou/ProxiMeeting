@@ -16,12 +16,12 @@ extension Notification.Name {
     static let proxiMeetingBrowseDayStep = Notification.Name("ProxiMeetingBrowseDayStep")
 }
 
-/// Gates local arrow-key capture so DatePicker / closed popover still receive keys.
+/// Gates local arrow-key capture so Join Settings / closed popover still receive keys.
 @MainActor
 enum BrowseDayKeyboardGate {
     /// True only while the menu popover is shown (set from `StatusBarController`).
     static var popoverIsShown = false
-    /// False while DatePicker / Join Settings are up.
+    /// False while Join Settings is up.
     static var allowsArrowCapture = false
 
     static var capturesArrows: Bool { popoverIsShown && allowsArrowCapture }
@@ -40,7 +40,7 @@ struct MeetingMenuView: View {
     @State private var showJoinSettings = false
     @State private var showDatePicker = false
     @State private var keyMonitor: Any?
-    /// Bumped when the popover opens or browse day changes so the list re-anchors once.
+    /// Bumped when the popover opens or browse day changes so the day strip and list re-anchor once.
     @State private var listScrollEpoch = 0
 
     private var today: Date { MeetingDayWindow.startOfDay(Date()) }
@@ -54,16 +54,14 @@ struct MeetingMenuView: View {
                 onSelectBrowseDay: selectBrowseDay,
                 onReturnToToday: { selectBrowseDay(today) }
             )
-            Divider()
             DayChipStrip(
                 browseDay: browseDay,
+                scrollEpoch: listScrollEpoch,
                 onSelect: selectBrowseDay
             )
-            Divider()
             ContentView(browseDay: browseDay, listScrollEpoch: listScrollEpoch)
                 .frame(height: appearanceStore.popoverListHeight)
             PopoverCornerResizeHandle()
-            Divider()
             FooterView()
         }
         .frame(width: appearanceStore.popoverWidth)
@@ -91,7 +89,6 @@ struct MeetingMenuView: View {
             reconcileBrowseDayWithCivilToday()
         }
         .onChange(of: showJoinSettings) { _ in updateArrowCaptureGate() }
-        .onChange(of: showDatePicker) { _ in updateArrowCaptureGate() }
         .onDisappear {
             BrowseDayKeyboardGate.allowsArrowCapture = false
             removeKeyMonitor()
@@ -139,7 +136,7 @@ struct MeetingMenuView: View {
     }
 
     private func updateArrowCaptureGate() {
-        BrowseDayKeyboardGate.allowsArrowCapture = !showJoinSettings && !showDatePicker
+        BrowseDayKeyboardGate.allowsArrowCapture = !showJoinSettings
     }
 
     private func installKeyMonitor() {
@@ -169,6 +166,44 @@ struct MeetingMenuView: View {
             NSEvent.removeMonitor(keyMonitor)
             self.keyMonitor = nil
         }
+    }
+}
+
+// MARK: - Platform chrome
+
+private extension View {
+    /// Round Liquid Glass control on macOS 26+, plain icon before.
+    @ViewBuilder
+    func headerIconButtonStyle() -> some View {
+        if #available(macOS 26.0, *) {
+            buttonStyle(.glass).buttonBorderShape(.circle)
+        } else {
+            buttonStyle(.plain)
+        }
+    }
+
+    /// Solid capsule for primary actions; list rows are content, so no glass there.
+    @ViewBuilder
+    func prominentCapsuleStyle() -> some View {
+        if #available(macOS 14.0, *) {
+            buttonStyle(.borderedProminent).buttonBorderShape(.capsule)
+        } else {
+            buttonStyle(.borderedProminent)
+        }
+    }
+
+    /// `.tabs` needs the macOS 27 SDK (Swift 6.4) to compile as well as macOS 27 to run.
+    @ViewBuilder
+    func settingsTabStyle() -> some View {
+        #if compiler(>=6.4)
+        if #available(macOS 27.0, *) {
+            pickerStyle(.tabs)
+        } else {
+            pickerStyle(.segmented)
+        }
+        #else
+        pickerStyle(.segmented)
+        #endif
     }
 }
 
@@ -208,8 +243,14 @@ private struct HeaderView: View {
                     .buttonStyle(.plain)
                     .help(Text("header.pick_date"))
                     .accessibilityLabel(Text("header.pick_date"))
-                    // Anchor under the date control (not the whole menu) so the picker sits in the header.
-                    .popover(isPresented: $showDatePicker, arrowEdge: .top) {
+                    // Anchor rect starts at the date label and is as wide as the picker, so an enlarged picker stays inside the menu.
+                    .popover(
+                        isPresented: $showDatePicker,
+                        attachmentAnchor: .rect(.rect(CGRect(
+                            x: 0, y: 0, width: FarJumpDatePicker.width(scale: appearanceStore.datePickerScale), height: 16
+                        ))),
+                        arrowEdge: .top
+                    ) {
                         FarJumpDatePicker(selection: browseDay, onSelect: onSelectBrowseDay)
                             .environmentObject(appearanceStore)
                     }
@@ -219,9 +260,10 @@ private struct HeaderView: View {
                     if !isToday {
                         Button(action: onReturnToToday) {
                             Image(systemName: "house")
+                                .frame(width: 16, height: 16)
                                 .foregroundStyle(Color.accentColor)
                         }
-                        .buttonStyle(.plain)
+                        .headerIconButtonStyle()
                         .help(Text("ribbon.back_today"))
                         .accessibilityLabel(Text("ribbon.back_today"))
                     }
@@ -230,9 +272,10 @@ private struct HeaderView: View {
                         manager.fetchMeetings()
                     } label: {
                         Image(systemName: "arrow.clockwise")
+                            .frame(width: 16, height: 16)
                             .foregroundStyle(.secondary)
                     }
-                    .buttonStyle(.plain)
+                    .headerIconButtonStyle()
                     .help(Text("header.refresh"))
                     .accessibilityLabel(Text("header.refresh"))
 
@@ -240,9 +283,10 @@ private struct HeaderView: View {
                         showJoinSettings = true
                     } label: {
                         Image(systemName: "gearshape")
+                            .frame(width: 16, height: 16)
                             .foregroundStyle(.secondary)
                     }
-                    .buttonStyle(.plain)
+                    .headerIconButtonStyle()
                     .help(Text("footer.settings"))
                     .accessibilityLabel(Text("footer.settings"))
                 }
@@ -259,7 +303,14 @@ private struct HeaderView: View {
 private struct DayChipStrip: View {
     @EnvironmentObject var manager: CalendarManager
     let browseDay: Date
+    let scrollEpoch: Int
     let onSelect: (Date) -> Void
+
+    private struct ScrollKey: Equatable {
+        let day: Date
+        let bounds: MeetingDayWindow.Bounds
+        let epoch: Int
+    }
 
     private var today: Date { MeetingDayWindow.startOfDay(Date()) }
 
@@ -285,13 +336,14 @@ private struct DayChipStrip: View {
             .onAppear {
                 proxy.scrollTo(MeetingDayWindow.startOfDay(browseDay), anchor: .center)
             }
-            .onChange(of: browseDay) { newDay in
-                withAnimation(.easeInOut(duration: 0.2)) {
-                    proxy.scrollTo(MeetingDayWindow.startOfDay(newDay), anchor: .center)
+            // One handler for all: separate ones would capture the previous browseDay.
+            .onChange(of: ScrollKey(day: browseDay, bounds: manager.windowBounds, epoch: scrollEpoch)) { key in
+                // Chips added by a window change need a turn to lay out before scrollTo sticks.
+                DispatchQueue.main.async {
+                    withAnimation(.easeInOut(duration: 0.2)) {
+                        proxy.scrollTo(MeetingDayWindow.startOfDay(key.day), anchor: .center)
+                    }
                 }
-            }
-            .onChange(of: manager.windowBounds) { _ in
-                proxy.scrollTo(MeetingDayWindow.startOfDay(browseDay), anchor: .center)
             }
         }
         .accessibilityElement(children: .ignore)
@@ -359,11 +411,11 @@ private struct DayChip: View {
             }
             .frame(width: 40, height: 52)
             .background(
-                RoundedRectangle(cornerRadius: 8)
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
                     .fill(isSelected ? Color.accentColor : Color.clear)
             )
             .overlay(
-                RoundedRectangle(cornerRadius: 8)
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
                     .strokeBorder(isToday && !isSelected ? Color.accentColor : Color.clear, lineWidth: 1.5)
             )
         }
@@ -724,13 +776,8 @@ private struct JoinButton: View {
                 Text(LocalizedStringKey(service.displayName))
                     .font(.system(size: 11, weight: .medium))
             }
-            .padding(.horizontal, 8)
-            .padding(.vertical, 5)
-            .background(Color.accentColor)
-            .foregroundStyle(.white)
-            .clipShape(RoundedRectangle(cornerRadius: 6))
         }
-        .buttonStyle(.plain)
+        .prominentCapsuleStyle()
         .help(String(format: NSLocalizedString("row.join_help", comment: ""), service.displayName))
     }
 }
@@ -800,19 +847,6 @@ private enum SettingsSheetTab: Hashable {
     case updates
 }
 
-/// Same vibrancy material as `NSPopover` content (SwiftUI `Material` has no `.popover` on macOS).
-private struct PopoverMaterialBackgroundView: NSViewRepresentable {
-    func makeNSView(context: Context) -> NSVisualEffectView {
-        let view = NSVisualEffectView()
-        view.material = .popover
-        view.blendingMode = .behindWindow
-        view.state = .active
-        return view
-    }
-
-    func updateNSView(_ nsView: NSVisualEffectView, context: Context) {}
-}
-
 // MARK: - Far-jump date picker (header)
 
 /// Matches nested `NSPopover` content chrome corner radius on recent macOS.
@@ -850,15 +884,30 @@ private struct CornerResizeGripShape: Shape {
     }
 }
 
-/// Compact calendar chrome for far jumps — borderless AppKit picker so it sits flush in the nested popover.
+/// Compact month calendar for far jumps; every visible day is selectable, including adjacent months'.
+/// (`NSDatePicker` flips the month on such a click, then picks whatever day lands under the pointer.)
 private struct FarJumpDatePicker: View {
     @EnvironmentObject private var appearanceStore: AppearanceStore
     let selection: Date
     let onSelect: (Date) -> Void
 
+    @State private var month: Date
     @State private var dragOriginScale: Double?
 
+    private static let cellWidth: CGFloat = 20
+    private static let horizontalPadding: CGFloat = 12
+
     private var scale: CGFloat { CGFloat(appearanceStore.datePickerScale) }
+
+    init(selection: Date, onSelect: @escaping (Date) -> Void) {
+        self.selection = selection
+        self.onSelect = onSelect
+        _month = State(initialValue: selection)
+    }
+
+    static func width(scale: Double) -> CGFloat {
+        cellWidth * 7 * CGFloat(scale) + horizontalPadding * 2
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -867,12 +916,15 @@ private struct FarJumpDatePicker: View {
                 .foregroundStyle(.secondary)
                 .accessibilityAddTraits(.isHeader)
 
-            // Bounds/frame scaling inside ScalingDatePickerView — outer chrome hugs this size.
-            BorderlessCalendarDatePicker(date: selection, scale: scale, onChange: onSelect)
+            VStack(spacing: 2 * scale) {
+                monthBar
+                weekdayRow
+                dayGrid
+            }
         }
-        .padding(.horizontal, 12)
+        .padding(.horizontal, Self.horizontalPadding)
         .padding(.top, 10)
-        .padding(.bottom, 8)
+        .padding(.bottom, 16)
         .overlay(alignment: .bottomTrailing) {
             CornerResizeGrip()
                 .frame(width: 14, height: 14)
@@ -906,156 +958,85 @@ private struct FarJumpDatePicker: View {
         }
         .fixedSize()
     }
-}
 
-/// Borderless calendar `NSDatePicker` scaled via AppKit bounds/frame mapping (hugs scaled size).
-private struct BorderlessCalendarDatePicker: NSViewRepresentable {
-    var date: Date
-    var scale: CGFloat
-    var onChange: (Date) -> Void
-
-    func makeCoordinator() -> Coordinator {
-        Coordinator(onChange: onChange)
-    }
-
-    func makeNSView(context: Context) -> ScalingDatePickerView {
-        let view = ScalingDatePickerView()
-        view.scale = scale
-        view.picker.dateValue = date
-        view.picker.target = context.coordinator
-        view.picker.action = #selector(Coordinator.valueChanged(_:))
-        return view
-    }
-
-    func updateNSView(_ view: ScalingDatePickerView, context: Context) {
-        context.coordinator.onChange = onChange
-        if abs(view.scale - scale) > 0.000_1 {
-            view.scale = scale
+    private var monthBar: some View {
+        HStack(spacing: 0) {
+            Text(month, format: .dateTime.year().month(.abbreviated))
+                .font(.system(size: 11 * scale, weight: .semibold))
+            Spacer(minLength: 0)
+            navButton("chevron.left", label: "picker.previous_month") { stepMonth(-1) }
+            navButton("circle.fill", label: "ribbon.back_today") { onSelect(Date()) }
+            navButton("chevron.right", label: "picker.next_month") { stepMonth(1) }
         }
-        let keyed = MeetingDayWindow.startOfDay(date)
-        if MeetingDayWindow.startOfDay(view.picker.dateValue) != keyed {
-            view.picker.dateValue = keyed
-        }
+        .frame(width: Self.cellWidth * 7 * scale)
     }
 
-    final class Coordinator: NSObject {
-        var onChange: (Date) -> Void
-
-        init(onChange: @escaping (Date) -> Void) {
-            self.onChange = onChange
+    private var weekdayRow: some View {
+        let calendar = Calendar.current
+        let symbols = calendar.veryShortStandaloneWeekdaySymbols
+        return HStack(spacing: 0) {
+            ForEach(0..<7, id: \.self) { column in
+                Text(symbols[(column + calendar.firstWeekday - 1) % 7])
+                    .font(.system(size: 9 * scale))
+                    .foregroundStyle(.secondary)
+                    .frame(width: Self.cellWidth * scale)
+            }
         }
-
-        @objc func valueChanged(_ sender: NSDatePicker) {
-            onChange(sender.dateValue)
-        }
-    }
-}
-
-/// Calendar picker whose header ● (between ◀ ▶) jumps to the current civil day / month.
-private final class TodayAwareDatePicker: NSDatePicker {
-    override func mouseDown(with event: NSEvent) {
-        let loc = convert(event.locationInWindow, from: nil)
-        if isInTodayControl(loc) {
-            dateValue = MeetingDayWindow.startOfDay(Date())
-            sendAction(action, to: target)
-            return
-        }
-        super.mouseDown(with: event)
+        .accessibilityHidden(true)
     }
 
-    /// Middle control in the trailing ◀ ● ▶ cluster at the top of the calendar.
-    private func isInTodayControl(_ p: NSPoint) -> Bool {
-        let headerH: CGFloat = 28
-        let inHeader = isFlipped
-            ? (p.y >= 0 && p.y <= headerH)
-            : (p.y >= bounds.height - headerH && p.y <= bounds.height)
-        guard inHeader else { return false }
-
-        // Three ~18pt controls; middle third is ● (“today”).
-        let clusterW: CGFloat = 54
-        let clusterMinX = bounds.maxX - clusterW - 4
-        guard p.x >= clusterMinX, p.x <= bounds.maxX - 4 else { return false }
-        let x = p.x - clusterMinX
-        let third = clusterW / 3
-        return x >= third && x < 2 * third
-    }
-}
-
-/// `frame` = scaled size (for SwiftUI / popover), `bounds` = intrinsic calendar size — AppKit scales the picker to fill.
-private final class ScalingDatePickerView: NSView {
-    let picker: TodayAwareDatePicker = {
-        let p = TodayAwareDatePicker(frame: .zero)
-        p.datePickerStyle = .clockAndCalendar
-        p.datePickerElements = [.yearMonthDay]
-        p.datePickerMode = .single
-        p.isBordered = false
-        p.drawsBackground = false
-        p.focusRingType = .none
-        p.calendar = .current
-        p.locale = .current
-        return p
-    }()
-
-    var scale: CGFloat = 1 {
-        didSet {
-            guard abs(scale - oldValue) > 0.000_1 else { return }
-            invalidateIntrinsicContentSize()
-            needsLayout = true
+    private var dayGrid: some View {
+        let days = MeetingDayWindow.monthGridDays(for: month)
+        return VStack(spacing: 0) {
+            ForEach(0..<6, id: \.self) { row in
+                HStack(spacing: 0) {
+                    ForEach(days[(row * 7)..<(row * 7 + 7)], id: \.self, content: dayCell)
+                }
+            }
         }
     }
 
-    private var baseSize = NSSize(width: 198, height: 148)
-
-    override var isFlipped: Bool { true }
-
-    override var intrinsicContentSize: NSSize {
-        NSSize(width: ceil(baseSize.width * scale), height: ceil(baseSize.height * scale))
-    }
-
-    override init(frame frameRect: NSRect) {
-        super.init(frame: frameRect)
-        addSubview(picker)
-    }
-
-    @available(*, unavailable)
-    required init?(coder _: NSCoder) {
-        fatalError("init(coder:) has not been implemented")
-    }
-
-    override func viewDidMoveToWindow() {
-        super.viewDidMoveToWindow()
-        refreshBaseSize()
-        syncBoundsToBaseSize()
-    }
-
-    override func setFrameSize(_ newSize: NSSize) {
-        super.setFrameSize(newSize)
-        // Keep bounds at the unscaled calendar size so AppKit magnifies content into `frame`.
-        syncBoundsToBaseSize()
-    }
-
-    override func layout() {
-        super.layout()
-        refreshBaseSize()
-        syncBoundsToBaseSize()
-        picker.frame = NSRect(origin: .zero, size: baseSize)
-    }
-
-    private func syncBoundsToBaseSize() {
-        let next = NSRect(origin: .zero, size: baseSize)
-        if bounds.size != baseSize {
-            bounds = next
+    private func dayCell(_ day: Date) -> some View {
+        let isSelected = MeetingDayWindow.isSameCalendarDay(day, selection)
+        let isToday = MeetingDayWindow.isSameCalendarDay(day, Date())
+        let inMonth = Calendar.current.isDate(day, equalTo: month, toGranularity: .month)
+        return Button { onSelect(day) } label: {
+            // Plain number: the zh date format would render "15日", too wide for a cell.
+            Text(verbatim: "\(Calendar.current.component(.day, from: day))")
+                .font(.system(size: 11 * scale, weight: isToday ? .bold : .regular))
+                .foregroundStyle(dayColor(isSelected: isSelected, isToday: isToday, inMonth: inMonth))
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
+                .frame(width: Self.cellWidth * scale, height: 18 * scale)
+                .background(RoundedRectangle(cornerRadius: 4 * scale).fill(isSelected ? Color.accentColor : .clear))
+                .contentShape(Rectangle())
         }
+        .buttonStyle(.plain)
+        .accessibilityLabel(Text(day, format: .dateTime.year().month(.wide).day().weekday(.wide)))
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 
-    private func refreshBaseSize() {
-        picker.sizeToFit()
-        let fitted = picker.fittingSize
-        guard fitted.width > 1, fitted.height > 1 else { return }
-        if fitted != baseSize {
-            baseSize = fitted
-            invalidateIntrinsicContentSize()
+    private func dayColor(isSelected: Bool, isToday: Bool, inMonth: Bool) -> Color {
+        if isSelected { return .white }
+        if isToday { return .accentColor }
+        return inMonth ? .primary : .secondary
+    }
+
+    private func navButton(_ symbol: String, label: LocalizedStringKey, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.system(size: (symbol == "circle.fill" ? 6 : 9) * scale, weight: .semibold))
+                .foregroundStyle(.secondary)
+                .frame(width: 18 * scale, height: 18 * scale)
+                .contentShape(Rectangle())
         }
+        .buttonStyle(.plain)
+        .help(Text(label))
+        .accessibilityLabel(Text(label))
+    }
+
+    private func stepMonth(_ offset: Int) {
+        month = Calendar.current.date(byAdding: .month, value: offset, to: month) ?? month
     }
 }
 
@@ -1078,6 +1059,7 @@ private struct JoinSettingsView: View {
                     dismiss()
                 }
                 .keyboardShortcut(.defaultAction)
+                .prominentCapsuleStyle()
             }
             .padding(.horizontal, 16)
             .padding(.top, 12)
@@ -1090,11 +1072,10 @@ private struct JoinSettingsView: View {
                 Text("settings.tab.updates").tag(SettingsSheetTab.updates)
             }
             .labelsHidden()
-            .pickerStyle(.segmented)
+            .settingsTabStyle()
+            .frame(maxWidth: .infinity)
             .padding(.horizontal, 16)
             .padding(.bottom, 8)
-
-            Divider()
 
             Group {
                 switch selectedTab {
@@ -1108,14 +1089,12 @@ private struct JoinSettingsView: View {
                     UpdateSettingsPane()
                 }
             }
+            .formStyle(.grouped)
+            .scrollContentBackground(.hidden)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        .frame(width: 380, height: 320)
+        .frame(width: 430, height: 320)
         .padding(.bottom, 8)
-        .background {
-            PopoverMaterialBackgroundView()
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-        }
     }
 
     @ViewBuilder
@@ -1123,27 +1102,19 @@ private struct JoinSettingsView: View {
         Form {
             Section {
                 ForEach(MeetingService.joinPreferenceServices, id: \.self) { service in
-                    HStack(alignment: .center) {
-                        Text(LocalizedStringKey(service.joinSettingsLabelKey))
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                        Picker("", selection: Binding(
-                            get: { joinPreferences.mode(for: service) },
-                            set: { joinPreferences.setMode($0, for: service) }
-                        )) {
-                            Text("settings.join.native").tag(JoinOpenMode.native)
-                            Text("settings.join.browser").tag(JoinOpenMode.browser)
-                        }
-                        .labelsHidden()
-                        .frame(width: 196)
-                        .pickerStyle(.segmented)
+                    Picker(LocalizedStringKey(service.joinSettingsLabelKey), selection: Binding(
+                        get: { joinPreferences.mode(for: service) },
+                        set: { joinPreferences.setMode($0, for: service) }
+                    )) {
+                        Text("settings.join.native").tag(JoinOpenMode.native)
+                        Text("settings.join.browser").tag(JoinOpenMode.browser)
                     }
-                    .padding(.vertical, 2)
+                    .pickerStyle(.segmented)
                 }
             } header: {
                 Text("settings.join.section")
             }
         }
-        .formStyle(.grouped)
     }
 }
 
@@ -1176,37 +1147,20 @@ private struct CalendarSourcesSettingsPane: View {
         let calendars = manager.eventCalendarsForSettings()
         let allIds = Set(calendars.map(\.calendarIdentifier))
 
-        VStack(alignment: .leading, spacing: 0) {
-            VStack(alignment: .leading, spacing: 6) {
-                Text("settings.calendar_section")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
+        Form {
+            Section {
                 CalendarBulkTriStateCheckbox(store: calendarSelection, allCalendarIdentifiers: allIds)
                     .fixedSize(horizontal: false, vertical: true)
-            }
-            .padding(.horizontal, 16)
-            .padding(.top, 10)
-            .padding(.bottom, 8)
-
-            if calendars.isEmpty {
-                Text("settings.calendar.empty")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .padding(24)
-            } else {
-                ScrollView {
-                    LazyVStack(alignment: .leading, spacing: 0) {
-                        ForEach(Array(calendars.enumerated()), id: \.element.calendarIdentifier) { index, cal in
-                            if index > 0 {
-                                Divider()
-                                    .padding(.leading, 16)
-                            }
-                            calendarRow(cal, allIds: allIds)
-                        }
+                if calendars.isEmpty {
+                    Text("settings.calendar.empty")
+                        .foregroundStyle(.secondary)
+                } else {
+                    ForEach(calendars, id: \.calendarIdentifier) { cal in
+                        calendarRow(cal, allIds: allIds)
                     }
-                    .padding(.vertical, 4)
                 }
+            } header: {
+                Text("settings.calendar_section")
             }
         }
     }
@@ -1222,8 +1176,7 @@ private struct CalendarSourcesSettingsPane: View {
                     .lineLimit(1)
             }
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 6)
+        .toggleStyle(.checkbox)
     }
 
     private func calendarColorDot(_ cgColor: CGColor) -> some View {
@@ -1253,7 +1206,6 @@ private struct UpdateSettingsPane: View {
                     .foregroundStyle(.secondary)
             }
         }
-        .formStyle(.grouped)
     }
 }
 
@@ -1300,93 +1252,62 @@ private struct AppearanceSettingsPane: View {
         DispatchQueue.main.asyncAfter(deadline: .now() + seconds, execute: workItem)
     }
 
+    private func fontSizeRow(
+        _ label: LocalizedStringKey,
+        value: ReferenceWritableKeyPath<AppearanceStore, Double>,
+        in range: ClosedRange<Double>,
+        focus: AppearancePreviewFocus
+    ) -> some View {
+        HStack {
+            Text(label)
+            Spacer()
+            Slider(
+                value: Binding(
+                    get: { appearanceStore[keyPath: value] },
+                    set: {
+                        appearanceStore[keyPath: value] = $0
+                        showPreview(focus: focus)
+                    }
+                ),
+                in: range, step: 0.5,
+                label: { Text(label) },
+                onEditingChanged: { isEditing in
+                    isAdjustingControl = isEditing
+                    if isEditing {
+                        showPreview(focus: focus)
+                    } else {
+                        schedulePreviewHide()
+                    }
+                }
+            )
+            .labelsHidden()
+            .frame(width: 110)
+            Text("\(String(format: "%.1f", appearanceStore[keyPath: value]))pt")
+                .monospacedDigit()
+                .frame(width: 48, alignment: .trailing)
+                .foregroundStyle(.secondary)
+        }
+    }
+
     var body: some View {
         Form {
             Section {
-                HStack {
-                    Text("settings.appearance.font_size")
-                    Spacer()
-                    Slider(
-                        value: Binding(
-                            get: { appearanceStore.fontSize },
-                            set: {
-                                appearanceStore.fontSize = $0
-                                showPreview(focus: .listRow)
-                            }
-                        ),
-                        in: 10...18, step: 0.5,
-                        onEditingChanged: { isEditing in
-                            isAdjustingControl = isEditing
-                            if isEditing {
-                                showPreview(focus: .listRow)
-                            } else {
-                                schedulePreviewHide()
-                            }
-                        }
-                    )
-                    .frame(width: 110)
-                    Text("\(String(format: "%.1f", appearanceStore.fontSize))pt")
-                        .frame(width: 44, alignment: .trailing)
-                        .foregroundStyle(.secondary)
-                }
-
-                HStack {
-                    Text("settings.appearance.menu_bar_title_font_size")
-                    Spacer()
-                    Slider(
-                        value: Binding(
-                            get: { appearanceStore.menuBarTitleFontSize },
-                            set: {
-                                appearanceStore.menuBarTitleFontSize = $0
-                                showPreview(focus: .menuBar)
-                            }
-                        ),
-                        in: 8...18, step: 0.5,
-                        onEditingChanged: { isEditing in
-                            isAdjustingControl = isEditing
-                            if isEditing {
-                                showPreview(focus: .menuBar)
-                            } else {
-                                schedulePreviewHide()
-                            }
-                        }
-                    )
-                    .frame(width: 110)
-                    Text("\(String(format: "%.1f", appearanceStore.menuBarTitleFontSize))pt")
-                        .frame(width: 44, alignment: .trailing)
-                        .foregroundStyle(.secondary)
-                }
-
-                HStack {
-                    Text("settings.appearance.menu_bar_time_font_size")
-                    Spacer()
-                    Slider(
-                        value: Binding(
-                            get: { appearanceStore.menuBarTimeFontSize },
-                            set: {
-                                appearanceStore.menuBarTimeFontSize = $0
-                                showPreview(focus: .menuBar)
-                            }
-                        ),
-                        in: 5...12, step: 0.5,
-                        onEditingChanged: { isEditing in
-                            isAdjustingControl = isEditing
-                            if isEditing {
-                                showPreview(focus: .menuBar)
-                            } else {
-                                schedulePreviewHide()
-                            }
-                        }
-                    )
-                    .frame(width: 110)
-                    Text("\(String(format: "%.1f", appearanceStore.menuBarTimeFontSize))pt")
-                        .frame(width: 44, alignment: .trailing)
-                        .foregroundStyle(.secondary)
-                }
+                fontSizeRow("settings.appearance.font_size", value: \.fontSize, in: 10...18, focus: .listRow)
+                fontSizeRow(
+                    "settings.appearance.menu_bar_title_font_size",
+                    value: \.menuBarTitleFontSize, in: 8...18, focus: .menuBar
+                )
+                fontSizeRow(
+                    "settings.appearance.menu_bar_time_font_size",
+                    value: \.menuBarTimeFontSize, in: 5...12, focus: .menuBar
+                )
 
                 HStack {
                     Text("settings.appearance.menu_bar_length")
                     Spacer()
+                    Text("\(appearanceStore.menuBarTitleLength)")
+                        .monospacedDigit()
+                        .foregroundStyle(.secondary)
                     Stepper(
                         value: Binding(
                             get: { appearanceStore.menuBarTitleLength },
@@ -1398,26 +1319,19 @@ private struct AppearanceSettingsPane: View {
                         ),
                         in: 5...30
                     ) {
-                        Text("\(appearanceStore.menuBarTitleLength)")
-                            .frame(width: 28, alignment: .trailing)
-                    }
-                }
-
-                HStack(alignment: .center) {
-                    Text("settings.appearance.past_events")
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                    Picker("", selection: Binding(
-                        get: { appearanceStore.pastEventsDisplay },
-                        set: { appearanceStore.pastEventsDisplay = $0 }
-                    )) {
-                        Text("settings.appearance.past_events.hide").tag(PastEventsDisplay.hide)
-                        Text("settings.appearance.past_events.fade").tag(PastEventsDisplay.fade)
+                        Text("settings.appearance.menu_bar_length")
                     }
                     .labelsHidden()
-                    .frame(width: 160)
-                    .pickerStyle(.segmented)
                 }
-                .padding(.vertical, 2)
+
+                Picker("settings.appearance.past_events", selection: Binding(
+                    get: { appearanceStore.pastEventsDisplay },
+                    set: { appearanceStore.pastEventsDisplay = $0 }
+                )) {
+                    Text("settings.appearance.past_events.hide").tag(PastEventsDisplay.hide)
+                    Text("settings.appearance.past_events.fade").tag(PastEventsDisplay.fade)
+                }
+                .pickerStyle(.segmented)
 
                 Toggle(isOn: Binding(
                     get: { appearanceStore.hideWhenNoMeetings },
@@ -1426,12 +1340,10 @@ private struct AppearanceSettingsPane: View {
                     Text("settings.appearance.hide_when_no_meetings")
                     Text("settings.appearance.hide_when_no_meetings.hint")
                 }
-                .padding(.vertical, 2)
             } header: {
                 Text("settings.appearance.section")
             }
         }
-        .formStyle(.grouped)
         .popover(isPresented: $showFloatingPreview, arrowEdge: .trailing) {
             AppearancePreviewCard(focus: previewFocus)
                 .padding(12)
@@ -1493,7 +1405,7 @@ private struct AppearancePreviewCard: View {
                 .padding(.vertical, 8)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(Color.secondary.opacity(0.08))
-                .clipShape(RoundedRectangle(cornerRadius: 8))
+                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
             }
 
             if focus == .listRow {
@@ -1514,7 +1426,7 @@ private struct AppearancePreviewCard: View {
                 .padding(.vertical, 8)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(Color.secondary.opacity(0.08))
-                .clipShape(RoundedRectangle(cornerRadius: 8))
+                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
             }
         }
         .padding(.vertical, 2)

@@ -26,23 +26,23 @@ final class MeetingDayWindowTests: XCTestCase {
 
     // MARK: - Default / recenter window
 
-    func testDefaultWindowSpansYesterdayThroughTodayPlus14() {
+    func testDefaultWindowSpansTodayMinus7ThroughPlus14() {
         let bounds = MeetingDayWindow.defaultBounds(around: fixedNow, calendar: calendar)
-        XCTAssertEqual(bounds.startDay, date(2026, 10, 10))
+        XCTAssertEqual(bounds.startDay, date(2026, 10, 4))
         XCTAssertEqual(bounds.endDay, date(2026, 10, 25))
-        XCTAssertEqual(MeetingDayWindow.spanDayCount(bounds: bounds, calendar: calendar), 16)
+        XCTAssertEqual(MeetingDayWindow.spanDayCount(bounds: bounds, calendar: calendar), 22)
     }
 
-    func testFarJumpRecenterYieldsSelectedMinus1ThroughPlus14() {
+    func testFarJumpRecenterYieldsSelectedMinus7ThroughPlus14() {
         let selected = date(2026, 11, 1)
         let bounds = MeetingDayWindow.recenteredBounds(around: selected, calendar: calendar)
-        XCTAssertEqual(bounds.startDay, date(2026, 10, 31))
+        XCTAssertEqual(bounds.startDay, date(2026, 10, 25))
         XCTAssertEqual(bounds.endDay, date(2026, 11, 15))
     }
 
     func testBrowseNearFutureEdgeExtendsBy7() {
         let current = MeetingDayWindow.defaultBounds(around: fixedNow, calendar: calendar)
-        // today+14 = Oct 25; within 2 days → Oct 24
+        // today+14 = Oct 25; within 5 days → Oct 24
         let nearEdge = date(2026, 10, 24)
         let next = MeetingDayWindow.boundsAfterSelecting(
             browseDay: nearEdge,
@@ -55,14 +55,35 @@ final class MeetingDayWindowTests: XCTestCase {
 
     func testBrowseNearPastEdgeExtendsBy7() {
         let current = MeetingDayWindow.defaultBounds(around: fixedNow, calendar: calendar)
-        let nearEdge = date(2026, 10, 10) // window start
+        let nearEdge = date(2026, 10, 4) // window start
         let next = MeetingDayWindow.boundsAfterSelecting(
             browseDay: nearEdge,
             current: current,
             calendar: calendar
         )
-        XCTAssertEqual(next.startDay, date(2026, 10, 3)) // Oct 10 - 7
+        XCTAssertEqual(next.startDay, date(2026, 9, 27)) // Oct 4 - 7
         XCTAssertEqual(next.endDay, current.endDay)
+    }
+
+    func testSelectionAlwaysKeepsEnoughDaysOnBothSidesToCenter() {
+        let current = MeetingDayWindow.defaultBounds(around: fixedNow, calendar: calendar)
+        for offset in -30...60 {
+            let selected = MeetingDayWindow.stepDay(fixedNow, by: offset, calendar: calendar)
+            let next = MeetingDayWindow.boundsAfterSelecting(browseDay: selected, current: current, calendar: calendar)
+            let before = calendar.dateComponents([.day], from: next.startDay, to: selected).day!
+            let after = calendar.dateComponents([.day], from: selected, to: next.endDay).day!
+            XCTAssertGreaterThan(min(before, after), MeetingDayWindow.edgeProximityDays, "offset \(offset)")
+        }
+    }
+
+    func testMonthGridIncludesAdjacentMonthDaysForAnyFirstWeekday() {
+        for (firstWeekday, start) in [(1, date(2026, 11, 29)), (2, date(2026, 11, 30)), (7, date(2026, 11, 28))] {
+            calendar.firstWeekday = firstWeekday
+            let days = MeetingDayWindow.monthGridDays(for: date(2026, 12, 25), calendar: calendar)
+            XCTAssertEqual(days.count, 42)
+            XCTAssertEqual(days.first, start)
+            XCTAssertTrue(days.contains(date(2027, 1, 1)))
+        }
     }
 
     func testOffWindowSelectionRecenters() {
@@ -97,8 +118,8 @@ final class MeetingDayWindowTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(range.end, MeetingDayWindow.endOfDay(farBounds.endDay, calendar: calendar))
     }
 
-    func testSpanClampWhenBothEdgesWouldExceed28() {
-        // Artificial wide window that selecting near both edges would blow past 28.
+    func testSpanClampWhenExtensionWouldExceedMax() {
+        // Artificial wide window that selecting near both edges would blow past the max span.
         let start = date(2026, 10, 1)
         let end = date(2026, 10, 28) // 28 days
         let current = MeetingDayWindow.Bounds(startDay: start, endDay: end)

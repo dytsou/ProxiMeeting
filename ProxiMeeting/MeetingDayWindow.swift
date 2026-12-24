@@ -3,11 +3,13 @@ import Foundation
 /// Pure calendar-day window math, density mapping, and meeting list filters.
 /// Foundation-only so it can live in `ProxiMeetingCore` and be unit-tested without EventKit.
 public enum MeetingDayWindow {
-    public static let pastOffsetDays = 1
+    public static let pastOffsetDays = 7
     public static let futureOffsetDays = 14
-    public static let edgeProximityDays = 2
+    /// Keeps 6+ chips on each side of the selection so it can center at the widest popover (560pt, 46pt per chip).
+    public static let edgeProximityDays = 5
     public static let edgeExtendDays = 7
-    public static let maxSpanDays = 28
+    /// Default 22-day window plus one edge extension.
+    public static let maxSpanDays = 29
     public static let todayLookbackHours = 4
 
     public struct Bounds: Equatable, Sendable {
@@ -65,6 +67,13 @@ public enum MeetingDayWindow {
         return days
     }
 
+    /// Six full weeks covering `month`, padded with the adjacent months' days.
+    public static func monthGridDays(for month: Date, calendar: Calendar = .current) -> [Date] {
+        let first = calendar.dateInterval(of: .month, for: month)?.start ?? startOfDay(month, calendar: calendar)
+        let leading = (calendar.component(.weekday, from: first) - calendar.firstWeekday + 7) % 7
+        return (0..<42).map { stepDay(first, by: $0 - leading, calendar: calendar) }
+    }
+
     public static func spanDayCount(bounds: Bounds, calendar: Calendar = .current) -> Int {
         let start = startOfDay(bounds.startDay, calendar: calendar)
         let end = startOfDay(bounds.endDay, calendar: calendar)
@@ -74,12 +83,12 @@ public enum MeetingDayWindow {
 
     // MARK: - Window math
 
-    /// Default loaded span: start-of-day(today)−1 … start-of-day(today+14).
+    /// Default loaded span: start-of-day(today)−7 … start-of-day(today+14).
     public static func defaultBounds(around now: Date, calendar: Calendar = .current) -> Bounds {
         bounds(aroundAnchor: now, calendar: calendar)
     }
 
-    /// Far-jump / off-window: start-of-day(selected)−1 … start-of-day(selected+14).
+    /// Far-jump / off-window: start-of-day(selected)−7 … start-of-day(selected+14).
     public static func recenteredBounds(around selected: Date, calendar: Calendar = .current) -> Bounds {
         bounds(aroundAnchor: selected, calendar: calendar)
     }
@@ -99,7 +108,7 @@ public enum MeetingDayWindow {
     }
 
     /// Adjusts window for a browse-day selection: off-window recenters; near-edge extends by 7 days
-    /// (opposite edge kept unless span would exceed 28 days, then slide).
+    /// (opposite edge kept unless span would exceed `maxSpanDays`, then slide).
     public static func boundsAfterSelecting(
         browseDay: Date,
         current: Bounds,
@@ -128,7 +137,7 @@ public enum MeetingDayWindow {
         var bounds = Bounds(startDay: start, endDay: end)
         let span = spanDayCount(bounds: bounds, calendar: calendar)
         if span > maxSpanDays {
-            // Slide to keep selected visible with a future-biased ~16-day span, capped at 28.
+            // Slide to keep selected visible with the span capped at `maxSpanDays`.
             bounds = clampSpanKeepingSelected(selected: selected, preferred: bounds, calendar: calendar)
         }
         return bounds

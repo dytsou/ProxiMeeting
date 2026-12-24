@@ -281,7 +281,8 @@ struct ProxiMeetingApp: App {
 @MainActor
 class StatusBarController: NSObject {
     private var statusItem: NSStatusItem
-    private var popover: NSPopover
+    /// Exists only while open: a kept `NSPopover` holds its window, graphics buffers and SwiftUI view tree.
+    private var popover: NSPopover?
     private let joinPreferenceStore = JoinPreferenceStore()
     private let calendarManager: CalendarManager
     private let calendarSelectionStore: CalendarSelectionStore
@@ -303,29 +304,7 @@ class StatusBarController: NSObject {
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         statusItem.isVisible = true
 
-        popover = NSPopover()
-        let hostingController = NSHostingController(
-            rootView: MeetingMenuView()
-                .environmentObject(manager)
-                .environmentObject(joinPreferenceStore)
-                .environmentObject(calendarSelectionStore)
-                .environmentObject(appearanceStore)
-                .environmentObject(updateChecker)
-        )
-        hostingController.sizingOptions = .preferredContentSize
-        popover.contentViewController = hostingController
-        popover.behavior = .transient
-        popover.animates = true
-
         super.init()
-
-        sizeObservation = hostingController.observe(\.preferredContentSize, options: [.new]) { [weak self] hc, _ in
-            let size = hc.preferredContentSize
-            DispatchQueue.main.async { [weak self] in
-                guard let self, self.popover.isShown else { return }
-                self.popover.contentSize = size
-            }
-        }
 
         if let button = statusItem.button {
             button.action = #selector(togglePopover)
@@ -359,14 +338,12 @@ class StatusBarController: NSObject {
             queue: .main
         ) { [weak self] _ in
             Task { @MainActor [weak self] in
-                guard let self, self.popover.isShown else { return }
+                guard let self, let popover = self.popover, popover.isShown else { return }
                 BrowseDayKeyboardGate.popoverIsShown = false
                 BrowseDayKeyboardGate.allowsArrowCapture = false
-                self.popover.close()
+                popover.close()
             }
         }
-
-        popover.delegate = self
 
         // The status item shifts when its title or a neighbouring item changes; NSPopover does not follow.
         statusItemMoveCancellable = NotificationCenter.default.publisher(for: NSWindow.didMoveNotification)
@@ -468,23 +445,43 @@ class StatusBarController: NSObject {
 
     /// Moves an already open popover back under the status item.
     private func reanchorPopover() {
-        guard popover.isShown, let button = statusItem.button else { return }
+        guard let popover, popover.isShown, let button = statusItem.button else { return }
         popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
     }
 
+    private func makePopover() -> NSPopover {
+        let hostingController = NSHostingController(
+            rootView: MeetingMenuView()
+                .environmentObject(calendarManager)
+                .environmentObject(joinPreferenceStore)
+                .environmentObject(calendarSelectionStore)
+                .environmentObject(appearanceStore)
+                .environmentObject(updateChecker)
+        )
+        hostingController.sizingOptions = .preferredContentSize
+        let popover = NSPopover()
+        popover.contentViewController = hostingController
+        popover.behavior = .transient
+        popover.animates = true
+        popover.delegate = self
+        sizeObservation = hostingController.observe(\.preferredContentSize, options: [.new]) { [weak popover] hc, _ in
+            let size = hc.preferredContentSize
+            DispatchQueue.main.async {
+                guard let popover, popover.isShown else { return }
+                popover.contentSize = size
+            }
+        }
+        return popover
+    }
+
     @objc private func togglePopover() {
-        guard let button = statusItem.button else { return }
-        if popover.isShown {
+        if let popover, popover.isShown {
             BrowseDayKeyboardGate.popoverIsShown = false
             BrowseDayKeyboardGate.allowsArrowCapture = false
             // performClose refuses while the date picker is open; close() takes nested popovers with it.
             popover.close()
         } else {
-            NSApp.activate(ignoringOtherApps: true)
-            BrowseDayKeyboardGate.popoverIsShown = true
-            NotificationCenter.default.post(name: .proxiMeetingPopoverWillShow, object: nil)
-            popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
-            popover.contentViewController?.view.window?.makeKey()
+            showPopoverAnchoredAtStatusItem()
         }
     }
 
@@ -496,18 +493,21 @@ class StatusBarController: NSObject {
             DispatchQueue.main.async { [weak self] in self?.showPopoverAnchoredAtStatusItem() }
             // Neighboring items may still be sliding, so re-anchor once they settle.
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in
-                guard let self, self.popover.isShown, let button = self.statusItem.button else { return }
-                self.popover.positioningRect = button.bounds
+                guard let self, let popover = self.popover, popover.isShown,
+                      let button = self.statusItem.button else { return }
+                popover.positioningRect = button.bounds
             }
             return
         }
         guard let button = statusItem.button else { return }
-        guard !popover.isShown else {
+        if let popover, popover.isShown {
             // Already open: re-key only. Do not post willShow (that resets browse day).
             BrowseDayKeyboardGate.popoverIsShown = true
             popover.contentViewController?.view.window?.makeKey()
             return
         }
+        let popover = self.popover ?? makePopover()
+        self.popover = popover
         NSApp.activate(ignoringOtherApps: true)
         BrowseDayKeyboardGate.popoverIsShown = true
         NotificationCenter.default.post(name: .proxiMeetingPopoverWillShow, object: nil)
@@ -520,7 +520,7 @@ class StatusBarController: NSObject {
             isEnabled: appearanceStore.hideWhenNoMeetings,
             hasFetched: calendarManager.hasFetchedMeetings,
             hasRemainingMeeting: currentMeeting != nil,
-            isPopoverShown: popover.isShown
+            isPopoverShown: popover?.isShown == true
         )
         guard statusItem.isVisible == hides else { return }
         // AppKit deletes the user's ⌘-dragged position when the item hides, so put it back.
@@ -613,8 +613,12 @@ class StatusBarController: NSObject {
 
 extension StatusBarController: NSPopoverDelegate {
     func popoverDidClose(_: Notification) {
+        // Reopened while the close animation was still running: it is in use again.
+        guard popover?.isShown != true else { return }
         BrowseDayKeyboardGate.popoverIsShown = false
         BrowseDayKeyboardGate.allowsArrowCapture = false
+        sizeObservation = nil
+        popover = nil
         updateVisibility()
     }
 }

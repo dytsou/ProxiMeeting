@@ -54,17 +54,14 @@ struct MeetingMenuView: View {
                 onSelectBrowseDay: selectBrowseDay,
                 onReturnToToday: { selectBrowseDay(today) }
             )
-            Divider()
             DayChipStrip(
                 browseDay: browseDay,
                 scrollEpoch: listScrollEpoch,
                 onSelect: selectBrowseDay
             )
-            Divider()
             ContentView(browseDay: browseDay, listScrollEpoch: listScrollEpoch)
                 .frame(height: appearanceStore.popoverListHeight)
             PopoverCornerResizeHandle()
-            Divider()
             FooterView()
         }
         .frame(width: appearanceStore.popoverWidth)
@@ -172,6 +169,44 @@ struct MeetingMenuView: View {
     }
 }
 
+// MARK: - Platform chrome
+
+private extension View {
+    /// Round Liquid Glass control on macOS 26+, plain icon before.
+    @ViewBuilder
+    func headerIconButtonStyle() -> some View {
+        if #available(macOS 26.0, *) {
+            buttonStyle(.glass).buttonBorderShape(.circle)
+        } else {
+            buttonStyle(.plain)
+        }
+    }
+
+    /// Solid capsule for primary actions; list rows are content, so no glass there.
+    @ViewBuilder
+    func prominentCapsuleStyle() -> some View {
+        if #available(macOS 14.0, *) {
+            buttonStyle(.borderedProminent).buttonBorderShape(.capsule)
+        } else {
+            buttonStyle(.borderedProminent)
+        }
+    }
+
+    /// `.tabs` needs the macOS 27 SDK (Swift 6.4) to compile as well as macOS 27 to run.
+    @ViewBuilder
+    func settingsTabStyle() -> some View {
+        #if compiler(>=6.4)
+        if #available(macOS 27.0, *) {
+            pickerStyle(.tabs)
+        } else {
+            pickerStyle(.segmented)
+        }
+        #else
+        pickerStyle(.segmented)
+        #endif
+    }
+}
+
 // MARK: - Header
 
 private struct HeaderView: View {
@@ -225,9 +260,10 @@ private struct HeaderView: View {
                     if !isToday {
                         Button(action: onReturnToToday) {
                             Image(systemName: "house")
+                                .frame(width: 16, height: 16)
                                 .foregroundStyle(Color.accentColor)
                         }
-                        .buttonStyle(.plain)
+                        .headerIconButtonStyle()
                         .help(Text("ribbon.back_today"))
                         .accessibilityLabel(Text("ribbon.back_today"))
                     }
@@ -236,9 +272,10 @@ private struct HeaderView: View {
                         manager.fetchMeetings()
                     } label: {
                         Image(systemName: "arrow.clockwise")
+                            .frame(width: 16, height: 16)
                             .foregroundStyle(.secondary)
                     }
-                    .buttonStyle(.plain)
+                    .headerIconButtonStyle()
                     .help(Text("header.refresh"))
                     .accessibilityLabel(Text("header.refresh"))
 
@@ -246,9 +283,10 @@ private struct HeaderView: View {
                         showJoinSettings = true
                     } label: {
                         Image(systemName: "gearshape")
+                            .frame(width: 16, height: 16)
                             .foregroundStyle(.secondary)
                     }
-                    .buttonStyle(.plain)
+                    .headerIconButtonStyle()
                     .help(Text("footer.settings"))
                     .accessibilityLabel(Text("footer.settings"))
                 }
@@ -373,11 +411,11 @@ private struct DayChip: View {
             }
             .frame(width: 40, height: 52)
             .background(
-                RoundedRectangle(cornerRadius: 8)
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
                     .fill(isSelected ? Color.accentColor : Color.clear)
             )
             .overlay(
-                RoundedRectangle(cornerRadius: 8)
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
                     .strokeBorder(isToday && !isSelected ? Color.accentColor : Color.clear, lineWidth: 1.5)
             )
         }
@@ -757,13 +795,8 @@ private struct JoinButton: View {
                 Text(LocalizedStringKey(service.displayName))
                     .font(.system(size: 11, weight: .medium))
             }
-            .padding(.horizontal, 8)
-            .padding(.vertical, 5)
-            .background(Color.accentColor)
-            .foregroundStyle(.white)
-            .clipShape(RoundedRectangle(cornerRadius: 6))
         }
-        .buttonStyle(.plain)
+        .prominentCapsuleStyle()
         .help(String(format: NSLocalizedString("row.join_help", comment: ""), service.displayName))
     }
 }
@@ -831,19 +864,6 @@ private enum SettingsSheetTab: Hashable {
     case calendarSources
     case appearance
     case updates
-}
-
-/// Same vibrancy material as `NSPopover` content (SwiftUI `Material` has no `.popover` on macOS).
-private struct PopoverMaterialBackgroundView: NSViewRepresentable {
-    func makeNSView(context: Context) -> NSVisualEffectView {
-        let view = NSVisualEffectView()
-        view.material = .popover
-        view.blendingMode = .behindWindow
-        view.state = .active
-        return view
-    }
-
-    func updateNSView(_ nsView: NSVisualEffectView, context: Context) {}
 }
 
 // MARK: - Far-jump date picker (header)
@@ -1058,6 +1078,7 @@ private struct JoinSettingsView: View {
                     dismiss()
                 }
                 .keyboardShortcut(.defaultAction)
+                .prominentCapsuleStyle()
             }
             .padding(.horizontal, 16)
             .padding(.top, 12)
@@ -1070,11 +1091,10 @@ private struct JoinSettingsView: View {
                 Text("settings.tab.updates").tag(SettingsSheetTab.updates)
             }
             .labelsHidden()
-            .pickerStyle(.segmented)
+            .settingsTabStyle()
+            .frame(maxWidth: .infinity)
             .padding(.horizontal, 16)
             .padding(.bottom, 8)
-
-            Divider()
 
             Group {
                 switch selectedTab {
@@ -1088,14 +1108,12 @@ private struct JoinSettingsView: View {
                     UpdateSettingsPane()
                 }
             }
+            .formStyle(.grouped)
+            .scrollContentBackground(.hidden)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        .frame(width: 380, height: 320)
+        .frame(width: 430, height: 320)
         .padding(.bottom, 8)
-        .background {
-            PopoverMaterialBackgroundView()
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-        }
     }
 
     @ViewBuilder
@@ -1103,27 +1121,19 @@ private struct JoinSettingsView: View {
         Form {
             Section {
                 ForEach(MeetingService.joinPreferenceServices, id: \.self) { service in
-                    HStack(alignment: .center) {
-                        Text(LocalizedStringKey(service.joinSettingsLabelKey))
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                        Picker("", selection: Binding(
-                            get: { joinPreferences.mode(for: service) },
-                            set: { joinPreferences.setMode($0, for: service) }
-                        )) {
-                            Text("settings.join.native").tag(JoinOpenMode.native)
-                            Text("settings.join.browser").tag(JoinOpenMode.browser)
-                        }
-                        .labelsHidden()
-                        .frame(width: 196)
-                        .pickerStyle(.segmented)
+                    Picker(LocalizedStringKey(service.joinSettingsLabelKey), selection: Binding(
+                        get: { joinPreferences.mode(for: service) },
+                        set: { joinPreferences.setMode($0, for: service) }
+                    )) {
+                        Text("settings.join.native").tag(JoinOpenMode.native)
+                        Text("settings.join.browser").tag(JoinOpenMode.browser)
                     }
-                    .padding(.vertical, 2)
+                    .pickerStyle(.segmented)
                 }
             } header: {
                 Text("settings.join.section")
             }
         }
-        .formStyle(.grouped)
     }
 }
 
@@ -1156,37 +1166,20 @@ private struct CalendarSourcesSettingsPane: View {
         let calendars = manager.eventCalendarsForSettings()
         let allIds = Set(calendars.map(\.calendarIdentifier))
 
-        VStack(alignment: .leading, spacing: 0) {
-            VStack(alignment: .leading, spacing: 6) {
-                Text("settings.calendar_section")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
+        Form {
+            Section {
                 CalendarBulkTriStateCheckbox(store: calendarSelection, allCalendarIdentifiers: allIds)
                     .fixedSize(horizontal: false, vertical: true)
-            }
-            .padding(.horizontal, 16)
-            .padding(.top, 10)
-            .padding(.bottom, 8)
-
-            if calendars.isEmpty {
-                Text("settings.calendar.empty")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .padding(24)
-            } else {
-                ScrollView {
-                    LazyVStack(alignment: .leading, spacing: 0) {
-                        ForEach(Array(calendars.enumerated()), id: \.element.calendarIdentifier) { index, cal in
-                            if index > 0 {
-                                Divider()
-                                    .padding(.leading, 16)
-                            }
-                            calendarRow(cal, allIds: allIds)
-                        }
+                if calendars.isEmpty {
+                    Text("settings.calendar.empty")
+                        .foregroundStyle(.secondary)
+                } else {
+                    ForEach(calendars, id: \.calendarIdentifier) { cal in
+                        calendarRow(cal, allIds: allIds)
                     }
-                    .padding(.vertical, 4)
                 }
+            } header: {
+                Text("settings.calendar_section")
             }
         }
     }
@@ -1202,8 +1195,7 @@ private struct CalendarSourcesSettingsPane: View {
                     .lineLimit(1)
             }
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 6)
+        .toggleStyle(.checkbox)
     }
 
     private func calendarColorDot(_ cgColor: CGColor) -> some View {
@@ -1233,7 +1225,6 @@ private struct UpdateSettingsPane: View {
                     .foregroundStyle(.secondary)
             }
         }
-        .formStyle(.grouped)
     }
 }
 
@@ -1280,93 +1271,62 @@ private struct AppearanceSettingsPane: View {
         DispatchQueue.main.asyncAfter(deadline: .now() + seconds, execute: workItem)
     }
 
+    private func fontSizeRow(
+        _ label: LocalizedStringKey,
+        value: ReferenceWritableKeyPath<AppearanceStore, Double>,
+        in range: ClosedRange<Double>,
+        focus: AppearancePreviewFocus
+    ) -> some View {
+        HStack {
+            Text(label)
+            Spacer()
+            Slider(
+                value: Binding(
+                    get: { appearanceStore[keyPath: value] },
+                    set: {
+                        appearanceStore[keyPath: value] = $0
+                        showPreview(focus: focus)
+                    }
+                ),
+                in: range, step: 0.5,
+                label: { Text(label) },
+                onEditingChanged: { isEditing in
+                    isAdjustingControl = isEditing
+                    if isEditing {
+                        showPreview(focus: focus)
+                    } else {
+                        schedulePreviewHide()
+                    }
+                }
+            )
+            .labelsHidden()
+            .frame(width: 110)
+            Text("\(String(format: "%.1f", appearanceStore[keyPath: value]))pt")
+                .monospacedDigit()
+                .frame(width: 48, alignment: .trailing)
+                .foregroundStyle(.secondary)
+        }
+    }
+
     var body: some View {
         Form {
             Section {
-                HStack {
-                    Text("settings.appearance.font_size")
-                    Spacer()
-                    Slider(
-                        value: Binding(
-                            get: { appearanceStore.fontSize },
-                            set: {
-                                appearanceStore.fontSize = $0
-                                showPreview(focus: .listRow)
-                            }
-                        ),
-                        in: 10...18, step: 0.5,
-                        onEditingChanged: { isEditing in
-                            isAdjustingControl = isEditing
-                            if isEditing {
-                                showPreview(focus: .listRow)
-                            } else {
-                                schedulePreviewHide()
-                            }
-                        }
-                    )
-                    .frame(width: 110)
-                    Text("\(String(format: "%.1f", appearanceStore.fontSize))pt")
-                        .frame(width: 44, alignment: .trailing)
-                        .foregroundStyle(.secondary)
-                }
-
-                HStack {
-                    Text("settings.appearance.menu_bar_title_font_size")
-                    Spacer()
-                    Slider(
-                        value: Binding(
-                            get: { appearanceStore.menuBarTitleFontSize },
-                            set: {
-                                appearanceStore.menuBarTitleFontSize = $0
-                                showPreview(focus: .menuBar)
-                            }
-                        ),
-                        in: 8...18, step: 0.5,
-                        onEditingChanged: { isEditing in
-                            isAdjustingControl = isEditing
-                            if isEditing {
-                                showPreview(focus: .menuBar)
-                            } else {
-                                schedulePreviewHide()
-                            }
-                        }
-                    )
-                    .frame(width: 110)
-                    Text("\(String(format: "%.1f", appearanceStore.menuBarTitleFontSize))pt")
-                        .frame(width: 44, alignment: .trailing)
-                        .foregroundStyle(.secondary)
-                }
-
-                HStack {
-                    Text("settings.appearance.menu_bar_time_font_size")
-                    Spacer()
-                    Slider(
-                        value: Binding(
-                            get: { appearanceStore.menuBarTimeFontSize },
-                            set: {
-                                appearanceStore.menuBarTimeFontSize = $0
-                                showPreview(focus: .menuBar)
-                            }
-                        ),
-                        in: 5...12, step: 0.5,
-                        onEditingChanged: { isEditing in
-                            isAdjustingControl = isEditing
-                            if isEditing {
-                                showPreview(focus: .menuBar)
-                            } else {
-                                schedulePreviewHide()
-                            }
-                        }
-                    )
-                    .frame(width: 110)
-                    Text("\(String(format: "%.1f", appearanceStore.menuBarTimeFontSize))pt")
-                        .frame(width: 44, alignment: .trailing)
-                        .foregroundStyle(.secondary)
-                }
+                fontSizeRow("settings.appearance.font_size", value: \.fontSize, in: 10...18, focus: .listRow)
+                fontSizeRow(
+                    "settings.appearance.menu_bar_title_font_size",
+                    value: \.menuBarTitleFontSize, in: 8...18, focus: .menuBar
+                )
+                fontSizeRow(
+                    "settings.appearance.menu_bar_time_font_size",
+                    value: \.menuBarTimeFontSize, in: 5...12, focus: .menuBar
+                )
 
                 HStack {
                     Text("settings.appearance.menu_bar_length")
                     Spacer()
+                    Text("\(appearanceStore.menuBarTitleLength)")
+                        .monospacedDigit()
+                        .foregroundStyle(.secondary)
                     Stepper(
                         value: Binding(
                             get: { appearanceStore.menuBarTitleLength },
@@ -1378,26 +1338,19 @@ private struct AppearanceSettingsPane: View {
                         ),
                         in: 5...30
                     ) {
-                        Text("\(appearanceStore.menuBarTitleLength)")
-                            .frame(width: 28, alignment: .trailing)
-                    }
-                }
-
-                HStack(alignment: .center) {
-                    Text("settings.appearance.past_events")
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                    Picker("", selection: Binding(
-                        get: { appearanceStore.pastEventsDisplay },
-                        set: { appearanceStore.pastEventsDisplay = $0 }
-                    )) {
-                        Text("settings.appearance.past_events.hide").tag(PastEventsDisplay.hide)
-                        Text("settings.appearance.past_events.fade").tag(PastEventsDisplay.fade)
+                        Text("settings.appearance.menu_bar_length")
                     }
                     .labelsHidden()
-                    .frame(width: 160)
-                    .pickerStyle(.segmented)
                 }
-                .padding(.vertical, 2)
+
+                Picker("settings.appearance.past_events", selection: Binding(
+                    get: { appearanceStore.pastEventsDisplay },
+                    set: { appearanceStore.pastEventsDisplay = $0 }
+                )) {
+                    Text("settings.appearance.past_events.hide").tag(PastEventsDisplay.hide)
+                    Text("settings.appearance.past_events.fade").tag(PastEventsDisplay.fade)
+                }
+                .pickerStyle(.segmented)
 
                 Toggle(isOn: Binding(
                     get: { appearanceStore.hideWhenNoMeetings },
@@ -1406,12 +1359,10 @@ private struct AppearanceSettingsPane: View {
                     Text("settings.appearance.hide_when_no_meetings")
                     Text("settings.appearance.hide_when_no_meetings.hint")
                 }
-                .padding(.vertical, 2)
             } header: {
                 Text("settings.appearance.section")
             }
         }
-        .formStyle(.grouped)
         .popover(isPresented: $showFloatingPreview, arrowEdge: .trailing) {
             AppearancePreviewCard(focus: previewFocus)
                 .padding(12)
@@ -1473,7 +1424,7 @@ private struct AppearancePreviewCard: View {
                 .padding(.vertical, 8)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(Color.secondary.opacity(0.08))
-                .clipShape(RoundedRectangle(cornerRadius: 8))
+                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
             }
 
             if focus == .listRow {
@@ -1494,7 +1445,7 @@ private struct AppearancePreviewCard: View {
                 .padding(.vertical, 8)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(Color.secondary.opacity(0.08))
-                .clipShape(RoundedRectangle(cornerRadius: 8))
+                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
             }
         }
         .padding(.vertical, 2)

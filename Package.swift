@@ -28,7 +28,8 @@ let package = Package(
                 "MeetingMenuView.swift",
                 "ProxiMeetingApp.swift",
                 "String+HalfwidthPrefix.swift",
-                "UpdateChecker.swift"
+                "UpdateChecker.swift",
+                "UpdateInstalling.swift"
             ],
             sources: ["MeetingDayWindow.swift"]
         ),

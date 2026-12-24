@@ -27,7 +27,7 @@ A macOS menu bar app that shows your next meeting at a glance.
 - **Calendars:** **Settings → Calendars** limits which Apple Calendar sources are read
 - **Appearance:** **Settings → Appearance** adjusts list/menu-bar fonts, title length, and whether today's past events are **Hidden** or **Faded**
 - Refreshes every 60 seconds and on calendar changes
-- Daily update check (GitHub Releases) with in-app update link
+- Daily update check (GitHub Releases); the in-app update button upgrades with Homebrew when Homebrew installed the app, otherwise installs the release with administrator rights, then reopens the app. Updates install automatically by default; turn this off in **Settings → Updates**
 - Supports English and Traditional Chinese (follows system language)
 
 ## Requirements
@@ -190,6 +190,7 @@ ProxiMeeting/
 ├── build.sh                        # Build with swiftc (no Xcode needed)
 ├── setup.sh                        # Generate xcodeproj with xcodegen and open
 ├── project.yml                     # xcodegen config
+├── UpdateInstaller/                # Unsandboxed XPC service that installs releases
 └── ProxiMeeting/
     ├── ProxiMeetingApp.swift        # App entry point + menu bar label
     ├── CalendarManager.swift       # EventKit + video link detection + archive
@@ -199,6 +200,7 @@ ProxiMeeting/
     ├── MeetingDayWindow.swift      # Multi-day browse window math
     ├── MeetingMenuView.swift       # Popup UI, settings sheets, resize handle
     ├── UpdateChecker.swift         # GitHub Releases update check
+    ├── UpdateInstalling.swift      # XPC interface to UpdateInstaller
     ├── Info.plist                  # Calendar permission descriptions
     ├── ProxiMeeting.entitlements    # Sandbox + calendar entitlements
     ├── en.lproj/

@@ -816,6 +816,7 @@ private enum SettingsSheetTab: Hashable {
     case meetingLinks
     case calendarSources
     case appearance
+    case updates
 }
 
 /// Same vibrancy material as `NSPopover` content (SwiftUI `Material` has no `.popover` on macOS).
@@ -1105,6 +1106,7 @@ private struct JoinSettingsView: View {
                 Text("settings.tab.meeting_links").tag(SettingsSheetTab.meetingLinks)
                 Text("settings.tab.calendar_sources").tag(SettingsSheetTab.calendarSources)
                 Text("settings.tab.appearance").tag(SettingsSheetTab.appearance)
+                Text("settings.tab.updates").tag(SettingsSheetTab.updates)
             }
             .labelsHidden()
             .pickerStyle(.segmented)
@@ -1121,6 +1123,8 @@ private struct JoinSettingsView: View {
                     CalendarSourcesSettingsPane()
                 case .appearance:
                     AppearanceSettingsPane()
+                case .updates:
+                    UpdateSettingsPane()
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -1246,6 +1250,29 @@ private struct CalendarSourcesSettingsPane: View {
         return Circle()
             .fill(Color(nsColor: color))
             .frame(width: 10, height: 10)
+    }
+}
+
+// MARK: - Update Settings Pane
+
+private struct UpdateSettingsPane: View {
+    @EnvironmentObject private var updateChecker: UpdateChecker
+
+    var body: some View {
+        Form {
+            Section {
+                Toggle("settings.updates.automatic", isOn: Binding(
+                    get: { updateChecker.automaticallyInstalls },
+                    set: { updateChecker.automaticallyInstalls = $0 }
+                ))
+                .disabled(!updateChecker.canInstall)
+            } footer: {
+                Text("settings.updates.automatic_hint")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .formStyle(.grouped)
     }
 }
 
@@ -1513,22 +1540,35 @@ private enum FooterLinks {
 private struct FooterView: View {
     @EnvironmentObject private var updateChecker: UpdateChecker
 
+    private var updateTitleKey: String {
+        switch updateChecker.installState {
+        case .idle: return "update.available.title"
+        case .installing: return "update.installing.title"
+        case .failed: return "update.failed.title"
+        }
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             if let url = updateChecker.availableDownloadURL, let version = updateChecker.availableVersion {
                 Button {
-                    NotificationCenter.default.post(name: .proxiMeetingDismissPopover, object: nil)
-                    _ = NSWorkspace.shared.open(url)
+                    if updateChecker.canInstall, updateChecker.installState != .failed {
+                        Task { await updateChecker.install(asAdministrator: true) }
+                    } else {
+                        NotificationCenter.default.post(name: .proxiMeetingDismissPopover, object: nil)
+                        _ = NSWorkspace.shared.open(url)
+                    }
                 } label: {
                     HStack(spacing: 6) {
                         Image(systemName: "arrow.down.circle.fill")
-                        Text(String(format: NSLocalizedString("update.available.title", comment: ""), version))
+                        Text(String(format: NSLocalizedString(updateTitleKey, comment: ""), version))
                     }
                     .font(.system(size: 12, weight: .semibold))
                 }
                 .buttonStyle(.plain)
                 .foregroundStyle(Color.accentColor)
                 .padding(.bottom, 2)
+                .disabled(updateChecker.installState == .installing)
             }
 
             HStack {

@@ -5,11 +5,18 @@ private enum UpdateDefaultsKeys {
     static let availableVersion = "updates.availableVersion"
     static let availableDownloadURL = "updates.availableDownloadURL"
     static let lastSeenAppVersion = "updates.lastSeenAppVersion"
+    static let automaticallyInstalls = "updates.automaticallyInstalls"
 }
 
 private struct GitHubLatestRelease: Decodable {
     let tag_name: String
     let html_url: String
+}
+
+enum UpdateInstallState {
+    case idle
+    case installing
+    case failed
 }
 
 @MainActor
@@ -21,8 +28,33 @@ final class UpdateChecker: ObservableObject {
 
     @Published private(set) var availableVersion: String?
     @Published private(set) var availableDownloadURL: URL?
+    @Published private(set) var installState = UpdateInstallState.idle
+
+    /// Called once the new version is on disk, so the owner can relaunch.
+    var onInstalled: (() -> Void)?
+
+    /// Releases contain only the arm64 `com.proximeeting.app`; Beta and Intel builds must not be replaced by it.
+    let canInstall: Bool = {
+        #if arch(arm64)
+        Bundle.main.bundleIdentifier == "com.proximeeting.app"
+        #else
+        false
+        #endif
+    }()
+
+    var automaticallyInstalls: Bool {
+        get { defaults.bool(forKey: UpdateDefaultsKeys.automaticallyInstalls) }
+        set {
+            defaults.set(newValue, forKey: UpdateDefaultsKeys.automaticallyInstalls)
+            objectWillChange.send()
+            if newValue {
+                Task { await install(asAdministrator: false) }
+            }
+        }
+    }
 
     init() {
+        defaults.register(defaults: [UpdateDefaultsKeys.automaticallyInstalls: true])
         let shouldAllowDevOverrides = AppDebug.isEnabled
         let currentRaw =
             (Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String)?.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -118,8 +150,46 @@ final class UpdateChecker: ObservableObject {
 
             let downloadURL = URL(string: latest.html_url) ?? URL(string: "https://github.com/dytsou/ProxiMeeting/releases/latest")!
             setAvailableUpdate(version: latestVersion.stringValue, downloadURL: downloadURL)
+            if automaticallyInstalls {
+                await install(asAdministrator: false)
+            }
         } catch {
             // Ignore transient network/decoding errors; we will retry tomorrow.
+        }
+    }
+
+    /// Automatic installs run without administrator rights, so a password dialog only ever follows a click.
+    /// When they fail, the update button stays available.
+    func install(asAdministrator: Bool) async {
+        guard canInstall, installState != .installing, let version = availableVersion else { return }
+        installState = .installing
+
+        let connection = NSXPCConnection(serviceName: "com.proximeeting.app.UpdateInstaller")
+        connection.remoteObjectInterface = NSXPCInterface(with: UpdateInstalling.self)
+        connection.resume()
+        defer { connection.invalidate() }
+
+        let result = await withCheckedContinuation { continuation in
+            let installer = connection.remoteObjectProxyWithErrorHandler { _ in
+                continuation.resume(returning: UpdateInstallResult.failed)
+            } as! UpdateInstalling
+            installer.install(
+                version: version,
+                asAdministrator: asAdministrator,
+                prompt: String(format: NSLocalizedString("update.admin_prompt", comment: ""), version),
+                reply: { continuation.resume(returning: $0) }
+            )
+        }
+
+        switch result {
+        case .installed:
+            clearAvailableUpdate()
+            installState = .idle
+            onInstalled?()
+        case .cancelled:
+            installState = .idle
+        case .failed:
+            installState = asAdministrator ? .failed : .idle
         }
     }
 

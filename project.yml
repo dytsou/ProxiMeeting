@@ -33,6 +33,8 @@ targets:
           - CFBundleURLName: com.proximeeting.app.deeplink
             CFBundleURLSchemes:
               - proximeeting
+    dependencies:
+      - target: UpdateInstaller
     settings:
       PRODUCT_BUNDLE_IDENTIFIER: com.proximeeting.app
       SWIFT_VERSION: "5.9"
@@ -40,4 +42,21 @@ targets:
       ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
       ENABLE_HARDENED_RUNTIME: YES
       CODE_SIGN_ENTITLEMENTS: ProxiMeeting/ProxiMeeting.entitlements
+      CODE_SIGN_STYLE: Automatic
+
+  UpdateInstaller:
+    type: xpc-service
+    platform: macOS
+    deploymentTarget: "13.0"
+    sources:
+      - path: UpdateInstaller
+        excludes:
+          - "Info.plist"
+      - path: ProxiMeeting/UpdateInstalling.swift
+    settings:
+      PRODUCT_BUNDLE_IDENTIFIER: com.proximeeting.app.UpdateInstaller
+      INFOPLIST_FILE: UpdateInstaller/Info.plist
+      SWIFT_VERSION: "5.9"
+      MACOSX_DEPLOYMENT_TARGET: "13.0"
+      ENABLE_HARDENED_RUNTIME: YES
       CODE_SIGN_STYLE: Automatic

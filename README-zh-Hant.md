@@ -27,7 +27,7 @@
 - **行事曆來源：** **設定 → 行事曆來源**可指定要讀取哪些 Apple 行事曆
 - **外觀：** **設定 → 外觀**可調整清單／選單列字體、標題長度，以及今日過去的會議要**隱藏**或**淡化**
 - 每 60 秒自動更新，行事曆有異動時立即刷新
-- 每日檢查更新（GitHub Releases），並在 App 內提供更新連結
+- 每日檢查更新（GitHub Releases）；若 App 由 Homebrew 安裝，更新按鈕會透過 Homebrew 升級，否則以管理員權限安裝新版，完成後重新開啟 App。預設會自動安裝更新，可在**設定 → 更新**關閉
 - 支援英文與繁體中文（依系統語言自動切換）
 
 ## 系統需求
@@ -190,6 +190,7 @@ ProxiMeeting/
 ├── build.sh                        # 用 swiftc 編譯（不需要 Xcode）
 ├── setup.sh                        # 用 xcodegen 產生專案並開啟
 ├── project.yml                     # xcodegen 設定
+├── UpdateInstaller/                # 負責安裝新版的非沙盒 XPC 服務
 └── ProxiMeeting/
     ├── ProxiMeetingApp.swift        # App 進入點 + 選單列 label
     ├── CalendarManager.swift       # EventKit + 視訊連結偵測 + 封存
@@ -199,6 +200,7 @@ ProxiMeeting/
     ├── MeetingDayWindow.swift      # 多日瀏覽視窗計算
     ├── MeetingMenuView.swift       # 彈出視窗 UI、設定、調整大小
     ├── UpdateChecker.swift         # GitHub Releases 更新檢查
+    ├── UpdateInstalling.swift      # 與 UpdateInstaller 溝通的 XPC 介面
     ├── Info.plist                  # 行事曆權限說明
     ├── ProxiMeeting.entitlements    # 沙盒 + 行事曆存取
     ├── en.lproj/

@@ -27,7 +27,10 @@ SWIFT_SRCS := \
 	$(SRC)/MeetingMenuView.swift \
 	$(SRC)/ProxiMeetingApp.swift \
 	$(SRC)/String+HalfwidthPrefix.swift \
-	$(SRC)/UpdateChecker.swift
+	$(SRC)/UpdateChecker.swift \
+	$(SRC)/UpdateInstalling.swift
+
+INSTALLER_XPC := $(APP)/Contents/XPCServices/UpdateInstaller.xpc
 
 .PHONY: all build test sync-app-version setup clean install reset
 
@@ -60,6 +63,16 @@ build: sync-app-version
 		-O \
 		$(SWIFT_SRCS) \
 		-o "$(APP)/Contents/MacOS/$(APP_NAME)"
+	@echo "==> Building UpdateInstaller.xpc..."
+	@mkdir -p "$(INSTALLER_XPC)/Contents/MacOS" "$(INSTALLER_XPC)/Contents/Resources"
+	swiftc \
+		-sdk "$(SDK)" \
+		-target "$(TARGET)" \
+		-O \
+		$(SRC)/UpdateInstalling.swift UpdateInstaller/main.swift \
+		-o "$(INSTALLER_XPC)/Contents/MacOS/UpdateInstaller"
+	@cp UpdateInstaller/Info.plist "$(INSTALLER_XPC)/Contents/Info.plist"
+	@cp UpdateInstaller/install.sh "$(INSTALLER_XPC)/Contents/Resources/"
 	@echo "==> Copying resources..."
 	@sed \
 		-e "s/\$$(PRODUCT_BUNDLE_IDENTIFIER)/$(BUNDLE_ID)/g" \
@@ -88,9 +101,11 @@ build: sync-app-version
 		/usr/libexec/PlistBuddy -c "Delete :CFBundleURLTypes" "$(APP)/Contents/Info.plist" 2>/dev/null || true; \
 	fi
 	@echo "==> Signing (ad-hoc)..."
+	@# No --deep: it would give the installer the app's sandbox entitlement.
+	@codesign --force --sign - "$(INSTALLER_XPC)"
 	@tmp=$$(mktemp); \
 	plutil -convert xml1 -o "$$tmp" "$(SRC)/ProxiMeeting.entitlements"; \
-	codesign --force --deep --sign - --entitlements "$$tmp" "$(APP)"; \
+	codesign --force --sign - --entitlements "$$tmp" "$(APP)"; \
 	rm -f "$$tmp"
 	@echo ""
 	@echo "Build complete: ./$(APP)"

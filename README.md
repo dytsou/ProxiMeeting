@@ -12,16 +12,17 @@
 
 A macOS menu bar app that shows your next meeting at a glance.
 
-![Screenshot](./ProxiMeeting/screenshot-v2.3.0.jpg)
+**Website:** [proximeeting.pages.dev](https://proximeeting.pages.dev)
+
+<img src="./.github/images/screenshot-en.png" alt="The ProxiMeeting panel with a strip of days and three meetings for today, each with a join button" width="366" />
 
 ## Features
 
-- Displays the next meeting time in the menu bar
-- Shows "In Progress" when a meeting is currently active
+- Shows the time and title of your next meeting in the menu bar; the calendar icon changes while a meeting is in progress
 - Popup list of meetings for the day you are browsing (opens scrolled to the first remaining meeting)
-- **Browse other days:** left/right arrows or the header date control (yesterday through about two weeks ahead; window can extend as you near the edge)
+- **Browse other days:** press the left/right arrow keys, click a day in the strip, or pick any date from the header. Dots show how many meetings a day has
 - Drag the bottom-trailing corner to resize the popover
-- Archive a meeting from the list to hide it from the menu-bar tray ; it stays in the popover faded, so you can restore it the same way. Only that occurrence of a recurring meeting is archived. With **Past events → Fade**, ended items stay faded too
+- Archive a meeting from the list to hide it from the menu bar; it stays in the popover faded, so you can restore it the same way. Only that occurrence of a recurring meeting is archived. With **Past events → Fade**, ended items stay faded too
 - Leaves out canceled meetings and meetings you declined
 - Auto-detects video conferencing links (Zoom, Google Meet, Teams, Webex, Whereby)
 - One-click join button for detected meeting links; **Settings → Meeting links** sets **App** vs **browser** for Zoom and Teams
@@ -197,10 +198,10 @@ ProxiMeeting/
     ├── ProxiMeetingApp.swift        # App entry point + menu bar label
     ├── CalendarManager.swift       # EventKit + video link detection + archive
     ├── CalendarSelectionStore.swift # UserDefaults: which calendars to include
-    ├── JoinPreferenceStore.swift   # UserDefaults: App vs browser per service
+    ├── JoinPreferenceStore.swift   # UserDefaults: App vs browser for Zoom and Teams
     ├── AppearanceStore.swift       # UserDefaults: fonts, past-events display, popover size
     ├── MeetingDayWindow.swift      # Multi-day browse window math
-    ├── MeetingLink.swift           # Video link patterns
+    ├── MeetingLink.swift           # Video link patterns, Zoom/Teams app links
     ├── MeetingMenuView.swift       # Popup UI, settings sheets, resize handle
     ├── UpdateChecker.swift         # GitHub Releases update check
     ├── UpdateInstalling.swift      # XPC interface to UpdateInstaller
@@ -215,13 +216,13 @@ ProxiMeeting/
 
 ## Supported Video Conferencing Services
 
-| Service         | Domain                |
-| --------------- | --------------------- |
-| Zoom            | `zoom.us`, `zoomgov.com` |
-| Google Meet     | `meet.google.com`     |
+| Service         | Domain                                  |
+| --------------- | --------------------------------------- |
+| Zoom            | `zoom.us`, `zoomgov.com`                |
+| Google Meet     | `meet.google.com`                       |
 | Microsoft Teams | `teams.microsoft.com`, `teams.live.com` |
-| Webex           | `webex.com`           |
-| Whereby         | `whereby.com`         |
+| Webex           | `webex.com`                             |
+| Whereby         | `whereby.com`                           |
 
 Links are detected from the event URL, notes, and location fields.
 

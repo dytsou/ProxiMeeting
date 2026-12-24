@@ -19,7 +19,6 @@ let package = Package(
                 "Assets.xcassets",
                 "en.lproj",
                 "zh-Hant.lproj",
-                "screenshot.jpg",
                 "AppDebug.swift",
                 "AppearanceStore.swift",
                 "CalendarManager.swift",
@@ -42,8 +41,7 @@ let package = Package(
                 "ProxiMeeting.entitlements",
                 "Assets.xcassets",
                 "MeetingDayWindow.swift",
-                "MeetingLink.swift",
-                "screenshot.jpg"
+                "MeetingLink.swift"
             ],
             resources: [
                 .process("en.lproj"),

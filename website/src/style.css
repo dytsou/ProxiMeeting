@@ -115,10 +115,10 @@ h1 { font-size: clamp(2.6rem, 5.6vw, 4.75rem); font-weight: 750; letter-spacing:
 .install h3 { margin-top: 44px; }
 .cmd { position: relative; display: flex; align-items: center; gap: 12px; margin-top: 14px; padding: 10px 10px 10px 22px; border-radius: 14px; background: var(--ink); color: var(--cream); }
 .cmd pre { flex: 1; min-width: 0; white-space: pre-wrap; overflow-wrap: anywhere; padding-block: 8px; font: 1rem/1.5 ui-monospace, "SF Mono", Menlo, monospace; }
-.cmd button { flex: none; min-height: 42px; padding-inline: 20px; border: 0; border-radius: 9px; background: var(--cream); color: var(--ink); font: inherit; font-size: 1rem; font-weight: 600; cursor: pointer; }
+.cmd button { flex: none; min-width: 7.5em; min-height: 42px; padding-inline: 20px; border: 0; border-radius: 9px; background: var(--cream); color: var(--ink); font: inherit; font-size: 1rem; font-weight: 600; cursor: pointer; }
 .cmd button:hover { background: #fff; }
 .cmd :focus-visible { outline-color: var(--soft); }
-.tip { position: absolute; right: 10px; top: calc(100% + 6px); font-size: .95rem; color: var(--ink); }
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .steps { margin-top: 14px; padding-left: 1.3em; max-width: 65ch; }
 .steps li { padding-left: 6px; margin-top: 10px; }
 

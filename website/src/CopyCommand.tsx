@@ -26,9 +26,9 @@ export function CopyCommand({ command, label, copied, failed }: Props) {
         <code>{command}</code>
       </pre>
       <button type="button" onClick={copy}>
-        {label}
+        {message || label}
       </button>
-      <output className="tip">{message}</output>
+      <output className="visually-hidden">{message}</output>
     </div>
   )
 }

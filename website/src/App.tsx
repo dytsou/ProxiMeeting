@@ -24,12 +24,12 @@ export function App({ content: c }: Props) {
       <section id="day" className="day">
         <h2>{c.day.title}</h2>
         <ol>
-          {c.day.rows.map((row) => (
-            <li key={row.time}>
-              <time dateTime={row.time}>{row.time}</time>
+          {c.day.rows.map(([time, [title, text]]) => (
+            <li key={time}>
+              <time dateTime={time}>{time}</time>
               <div>
-                <h3>{row.title}</h3>
-                <p>{row.text}</p>
+                <h3>{title}</h3>
+                <p>{text}</p>
               </div>
             </li>
           ))}

@@ -11,6 +11,7 @@ final class UpdateInstallScriptTests: XCTestCase {
         try makeApp(at: app, version: "1.0.0")
         let update = dir.appendingPathComponent("ProxiMeeting.app")
         try makeApp(at: update, version: "2.0.0")
+        // NOSONAR: fixed system path
         XCTAssertEqual(try run("/usr/bin/ditto", "-c", "-k", "--keepParent", update.path, zip.path).status, 0)
     }
 
@@ -37,10 +38,12 @@ final class UpdateInstallScriptTests: XCTestCase {
         let script = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
             .appendingPathComponent("UpdateInstaller/install.sh")
+        // NOSONAR: fixed system path
         return try run("/bin/sh", script.path, zip.path, sha, version, app.path).status
     }
 
     private func sha256(_ url: URL) throws -> String {
+        // NOSONAR: fixed system path
         String(try run("/usr/bin/shasum", "-a", "256", url.path).output.prefix(64))
     }
 

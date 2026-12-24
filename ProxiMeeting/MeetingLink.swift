@@ -25,4 +25,29 @@ public enum MeetingLink {
         // Scheduled Webex meetings put the site name in between: acme.webex.com/acme/j.php?MTID=…
         return lower.contains("webex.com/") && lower.contains("/j.php?mtid=")
     }
+
+    /// The URL that opens an `https` link directly in the Zoom or Teams app, or `nil` when there is no such form.
+    public static func appURL(for url: URL) -> URL? {
+        guard url.scheme?.lowercased() == "https",
+              let host = url.host?.lowercased(),
+              var components = URLComponents(url: url, resolvingAgainstBaseURL: false) else { return nil }
+
+        if ["teams.microsoft.com", "teams.live.com"].contains(host) {
+            components.scheme = "msteams"
+            return components.url
+        }
+
+        // Personal (/my/) and webinar (/w/) links carry no plain meeting number, so Zoom's web page resolves them.
+        let path = url.pathComponents
+        guard ["zoom.us", "zoomgov.com"].contains(where: { host == $0 || host.hasSuffix("." + $0) }),
+              path.count >= 3, path[1] == "j" else { return nil }
+        components.scheme = "zoommtg"
+        components.path = "/join"
+        components.queryItems = [
+            URLQueryItem(name: "action", value: "join"),
+            URLQueryItem(name: "confno", value: path[2]),
+        ] + (components.queryItems ?? [])
+        components.fragment = nil
+        return components.url
+    }
 }

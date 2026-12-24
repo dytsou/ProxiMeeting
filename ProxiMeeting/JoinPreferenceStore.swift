@@ -7,10 +7,8 @@ enum JoinOpenMode: String, CaseIterable, Hashable {
 }
 
 extension MeetingService {
-    /// Services shown in Settings (unknown / “other” links always open in the browser — not configurable).
-    static let joinPreferenceServices: [MeetingService] = [
-        .zoom, .googleMeet, .teams, .webex, .whereby,
-    ]
+    /// Services shown in Settings: those with a Mac app that ProxiMeeting can open directly (see `MeetingLink.appURL`).
+    static let joinPreferenceServices: [MeetingService] = [.zoom, .teams]
 
     fileprivate var joinPreferenceStorageKey: String {
         switch self {

@@ -685,6 +685,9 @@ private func openMeetingJoinURL(url: URL, mode: JoinOpenMode) {
         NotificationCenter.default.post(name: .proxiMeetingDismissPopover, object: nil)
         _ = NSWorkspace.shared.open(target)
     case .native:
+        if let appURL = MeetingLink.appURL(for: url),
+           NSWorkspace.shared.urlForApplication(toOpen: appURL) != nil,
+           NSWorkspace.shared.open(appURL) { return }
         if NSWorkspace.shared.open(url) { return }
         NotificationCenter.default.post(name: .proxiMeetingDismissPopover, object: nil)
         guard let fallback = url.browserFallbackJoinURL() else { return }

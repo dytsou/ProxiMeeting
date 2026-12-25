@@ -1,20 +1,16 @@
-<p align="center">
-  <img src="./ProxiMeeting/Assets.xcassets/AppIcon.appiconset/icon_128x128.png" alt="ProxiMeeting" width="128" height="128" />
-</p>
-
-# ProxiMeeting
+<div align="center">
+  <a href="https://github.com/dytsou/ProxiMeeting" target="_blank" rel="noopener noreferrer">
+    <img
+      src="website/public/social-preview.svg"
+    />
+  </a>
+</div>
 
 ![Language: Swift](https://img.shields.io/badge/Language-Swift-F05138?logo=swift&logoColor=white)
 ![macOS 13+](https://img.shields.io/badge/macOS-13%2B-000000?logo=apple&logoColor=white)
 [![Build & Release](https://github.com/dytsou/ProxiMeeting/actions/workflows/build.yml/badge.svg)](https://github.com/dytsou/ProxiMeeting/actions/workflows/build.yml)
 [![Latest Release](https://img.shields.io/github/v/release/dytsou/ProxiMeeting?display_name=tag&sort=semver)](https://github.com/dytsou/ProxiMeeting/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
-
-A macOS menu bar app that shows your next meeting at a glance.
-
-**Website:** [proximeeting.pages.dev](https://proximeeting.pages.dev)
-
-<img src="./.github/images/screenshot-en.png" alt="The ProxiMeeting panel with a strip of days and three meetings for today, each with a join button" width="366" />
 
 ## Features
 
